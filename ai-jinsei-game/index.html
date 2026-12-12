@@ -138,7 +138,11 @@ ul.rules{padding-left:1.2em;margin:6px 0}ul.rules li{margin:4px 0}
 /* ========== 便利関数 ========== */
 const $=s=>document.querySelector(s);
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const sleep=ms=>new Promise(r=>setTimeout(r,RM?Math.min(ms,120):ms));
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+/* gen: 対局ごとの番号。はじめからで増え、前の対局の処理は次の待ちで止まる。paused: 確認画面などを開いている間は進行を止める */
+let gen=0,paused=0;const ABORT={abort:1};
+async function sleep(ms){const g=gen;await wait(RM?Math.min(ms,120):ms);while(paused)await wait(100);if(g!==gen)throw ABORT}
+const quiet=e=>{if(e!==ABORT)throw e};
 const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -395,7 +399,7 @@ function score(p){return p.u+p.t+p.k*10+p.bonus}
 function period(p){const m=Math.max(1,p.turns)*3;return (m>=12?Math.floor(m/12)+'年':'')+(m%12?m%12+'か月':'')}
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function drawCard(){if(!deck.length)deck=shuffle(CARDS.map((_,i)=>i));return CARDS[deck.pop()]}
-function save(){try{localStorage.setItem(KEY,JSON.stringify({players,cur,arrived,deck,logs}))}catch(e){}}
+function save(){if(!players.length)return;try{localStorage.setItem(KEY,JSON.stringify({players,cur,arrived,deck,logs}))}catch(e){}}
 function loadSave(){try{const d=JSON.parse(localStorage.getItem(KEY)||'null');return d&&d.players&&d.players.length?d:null}catch(e){return null}}
 function clearSave(){try{localStorage.removeItem(KEY)}catch(e){}}
 
@@ -478,6 +482,7 @@ function modal(title,body,btns){
   setTimeout(()=>{const f=$('#mBtn button');if(f)f.focus()},30);
  });
 }
+async function uiModal(t,b,btns){paused++;try{return await modal(t,b,btns)}finally{paused--}}
 const pills=ch=>ch.length?`<div class="pills">${ch.map(c=>`<span class="pill ${/-|休み|戻る/.test(c)?'dn':/\+|もう一度/.test(c)?'up':''}">${esc(c)}</span>`).join('')}</div>`:'';
 async function note(p,title,body,ch){
  log(`${p.name}: ${title}${ch.length?'('+ch.join('、')+')':''}`);render();
@@ -492,9 +497,9 @@ function beginTurn(){
  const p=players[cur];
  if(p.done){advance();return}
  renderStage(sel,null);render();save();
- if(p.skip>0){p.skip--;p.turns++;log(`${p.name}はお休み。`);toast(`${p.name}は1回休み`);render();setControls(false);setTimeout(advance,1100);return}
+ if(p.skip>0){p.skip--;p.turns++;log(`${p.name}はお休み。`);toast(`${p.name}は1回休み`);render();setControls(false);sleep(1100).then(advance,quiet);return}
  cam(p);
- if(p.cpu){setControls(false);setTimeout(()=>cpuTurn(p),800)}
+ if(p.cpu){setControls(false);cpuTurn(p).catch(quiet)}
  else{setControls(true);$('#roll').textContent='ふる'}
 }
 function advance(){cur=(cur+1)%players.length;beginTurn()}
@@ -515,11 +520,15 @@ function cpuChooseDie(p){
  return best;
 }
 async function cpuTurn(p){
+ await sleep(800);
  sel=cpuChooseDie(p);renderDiceButtons();setControls(false);renderStage(sel,null);
- await sleep(600);doRoll();
+ await sleep(600);await doRoll();
 }
 async function doRoll(){
  if(busy)return;busy=true;setControls(false);
+ try{await rollFlow()}catch(e){quiet(e)}
+}
+async function rollFlow(){
  const p=players[cur];let k=sel;
  if(p.hallu){p.hallu=false;k=pick(DICE).k;sel=k;renderDiceButtons();setControls(false);toast(`ハルシネーション中! ダイスが「${DIE[k].n}」に変わった`,2200);await sleep(900)}
  const n=await animateRoll(k);
@@ -607,12 +616,12 @@ $('#prows').oninput=e=>{if(e.target.dataset.i!=null)setupRows[+e.target.dataset.
 $('#prows').onclick=e=>{const b=e.target.closest('button[data-t]');if(b){const r=setupRows[+b.dataset.t];r.cpu=!r.cpu;renderSetup()}};
 $('#go').onclick=()=>{
  players=setupRows.slice(0,cnt).map((r,i)=>newPlayer((r.name||'').trim()||`AI${i+1}`,r.cpu,i));
- cur=0;arrived=0;deck=[];logs=['AIが誕生した。'];sel='d6';busy=false;
+ gen++;cur=0;arrived=0;deck=[];logs=['AIが誕生した。'];sel='d6';busy=false;
  $('#setup').classList.add('hide');startPlay();
 };
 $('#resume').onclick=()=>{
  const d=loadSave();if(!d)return;
- players=d.players;cur=d.cur;arrived=d.arrived;deck=d.deck||[];logs=d.logs||[];busy=false;
+ gen++;players=d.players;cur=d.cur;arrived=d.arrived;deck=d.deck||[];logs=d.logs||[];busy=false;
  players.forEach(p=>{p.again=false;p.back=0});
  $('#setup').classList.add('hide');startPlay();
 };
@@ -622,7 +631,7 @@ function startPlay(){
  render();cam(players[cur],false);beginTurn();
 }
 function rules(){
- return modal('ルール',`<ul class="rules">
+ return uiModal('ルール',`<ul class="rules">
 <li>あなたはAI。「AI誕生」から「サービス終了(サ終)」まで盤面を進みます。</li>
 <li>自分の番では、6種類のダイスから好きなものを選んでふります。大きいダイスは早く進めますが、止まれるマスは減ります。</li>
 <li>止まったマスで「ユーザー(万人)」「信頼(0〜100)」「知能」が変わります。マスをタップすると内容を読めます。</li>
@@ -642,16 +651,17 @@ $('#zFit').onclick=()=>setScale(fitScale());
 $('#bRule').onclick=()=>{if($('#modal').classList.contains('hide'))rules()};
 $('#setRule').onclick=()=>{$('#setup').classList.add('hide');rules().then(showSetup)};
 $('#bNew').onclick=async()=>{
- if(!$('#modal').classList.contains('hide')||busy)return;
- const v=await modal('はじめからにしますか?','<p>いまのゲームは消えます。</p>',[{l:'はじめから',v:1,p:1},{l:'やめておく',v:0}]);
- if(v){clearSave();showSetup()}
+ if(!$('#modal').classList.contains('hide'))return;
+ const v=await uiModal('はじめからにしますか?','<p>いまのゲームは消えます。確認しているあいだ、ゲームは止まっています。</p>',[{l:'はじめから',v:1,p:1},{l:'やめておく',v:0}]);
+ if(v)resetGame();
 };
+function resetGame(){gen++;busy=false;players=[];cur=0;arrived=0;logs=[];clearSave();setControls(false);$('#toast').classList.remove('on');render();showSetup()}
 function squareInfo(id){
  const n=N[id];if(!n||!$('#modal').classList.contains('hide'))return;
  let b=`<p>${esc(n.d)}</p>`;
  if(/^test/.test(n.eff))b+=`<p class="need">六面ダイスで${n.eff.slice(4)}以上なら成功</p><p>成功: ${esc(n.win.split(' ').map(t=>tokText(t)).join('、'))}<br>失敗: ${esc(n.lose.split(' ').map(t=>tokText(t)).join('、'))}</p>`;
  else if(n.eff&&n.kind!='card')b+=pills(n.eff.split(' ').map(t=>tokText(t)));
- modal(`${n.name}`,`<p style="color:var(--sub);font-size:13px">${esc(n.era)}${n.lane?'・'+esc(n.lane):''}</p>${b}`,[{l:'とじる',v:1,p:1}]);
+ uiModal(`${n.name}`,`<p style="color:var(--sub);font-size:13px">${esc(n.era)}${n.lane?'・'+esc(n.lane):''}</p>${b}`,[{l:'とじる',v:1,p:1}]);
 }
 board.onclick=e=>{const g=e.target.closest('[data-id]');if(g)squareInfo(+g.dataset.id)};
 board.onkeydown=e=>{if(e.key=='Enter'){const g=e.target.closest('[data-id]');if(g)squareInfo(+g.dataset.id)}};
