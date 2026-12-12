@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AI人生ゲーム 第2版</title>
+<meta name="claude:search" content="AIの誕生から結末までを旅するスマホ向けの立体すごろく。建物の屋上と壁面がマスになった街を、壁に垂直に立つ小さなロボットのコマで進みます。最初は六面ダイス1個だけ。道の途中で八面・十面・十二面や2個目の六面を手に入れ、崖を跳ぶ、隙間を飛び移る、壁をよじ登る、ロールバックで落ちるなど、出目と手持ちのダイスで通れる道が変わります。地下へ転落すると最大の目を出さなければ強制サ終。途中で自らサ終アタックで円満に引退することもでき、成熟塔の頂上はAGIへの道。1〜4人、CPU対戦と演出スキップ、途中保存つき。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#e9ebef,#101216);--panel:light-dark(#ffffff,#1a1c21);--ink:light-dark(#17191e,#eceef2);--sub:light-dark(#5b616d,#a2a8b4);
+--line:light-dark(#dcdfe5,#2c2f37);--btn:light-dark(#eef0f3,#262930);--accent:light-dark(#1f5fe0,#7aa4ff);--warn:light-dark(#d0342c,#ff6b63);--ok:light-dark(#12804f,#5fd69a);
+--sheet:light-dark(rgba(255,255,255,.97),rgba(26,28,33,.97))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);border-radius:12px;background:var(--btn);min-height:44px;padding:6px 12px;font-weight:700;touch-action:manipulation}
+button:focus-visible,input:focus-visible,canvas:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.38;cursor:default}
+.primary{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+#app{display:flex;flex-direction:column;height:100dvh}
+header{display:flex;align-items:center;gap:6px;padding:6px 8px;padding-top:max(6px,env(safe-area-inset-top));background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{margin:0;font-size:18px;font-weight:800;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header h1 small{font-size:12px;color:var(--sub);font-weight:700;margin-left:4px}
+header button{min-height:36px;padding:3px 9px;font-size:13px}
+#main{flex:1;display:flex;flex-direction:column;min-height:0}
+#view{flex:1;position:relative;min-height:200px}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.vt{position:absolute;right:8px;top:8px;display:flex;gap:6px}
+.vt button{min-width:44px;min-height:40px;background:var(--panel);font-size:13px;padding:3px 9px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.vt button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+#hid{position:absolute;left:10px;top:12px;font-size:12px;color:var(--sub);pointer-events:none;font-weight:700}
+#skiphint{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:var(--ink);color:var(--panel);border-radius:99px;padding:3px 12px;font-size:12.5px;font-weight:700;pointer-events:none;opacity:0;transition:.2s}
+#skiphint.on{opacity:.85}
+#toast{position:absolute;left:8px;right:8px;bottom:8px;margin:auto;max-width:520px;background:var(--ink);color:var(--panel);padding:8px 12px;border-radius:12px;font-size:14px;opacity:0;transform:translateY(8px);transition:.25s;pointer-events:none;font-weight:700}
+#toast.on{opacity:.95;transform:none}
+#panel{background:var(--panel);padding:7px 9px calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line)}
+#players{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.chip{border:2px solid transparent;border-radius:12px;padding:3px 7px;background:var(--btn);font-size:12px;line-height:1.35}
+.chip.cur{border-color:var(--c)}
+.chip.done{opacity:.62}
+.chip b{font-size:13px}
+.chip .led{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 6px var(--c);margin-right:4px;vertical-align:-1px}
+.chip .st{color:var(--sub)}
+.chip .dd{float:right;display:flex;gap:2px;margin-top:1px}
+.dk{display:inline-block;min-width:17px;text-align:center;border:1.5px solid var(--dc);color:var(--dc);border-radius:5px;font-size:10.5px;font-weight:800;line-height:14px;padding:0 2px}
+#turn{font-weight:700;font-size:13.5px;line-height:1.35}
+#turn small{color:var(--sub);font-weight:500}
+.dicebox{display:grid;grid-template-columns:82px minmax(0,1fr);gap:7px;align-items:stretch}
+#stage{position:relative;height:100px;display:grid;place-items:center;border-radius:14px;background:var(--btn);overflow:hidden}
+#stage .dz{display:flex;gap:2px;align-items:center;justify-content:center}
+#stage svg{width:62px;height:62px;overflow:visible}
+#stage .two svg{width:40px;height:40px}
+#stage .res{position:absolute;bottom:2px;left:0;right:0;text-align:center;font-size:12px;font-weight:800}
+#stage.tumble .dz svg{animation:tb .5s cubic-bezier(.3,.6,.4,1) infinite}
+#stage.tumble .dz svg:nth-child(2){animation-delay:-.2s}
+@keyframes tb{0%{transform:translateY(-14px) rotate(0)}40%{transform:translateY(4px) rotate(140deg) scale(.92)}70%{transform:translateY(-6px) rotate(250deg)}100%{transform:translateY(0) rotate(360deg)}}
+#stage.land .dz svg{animation:ld .35s ease-out}
+@keyframes ld{0%{transform:scale(1.25)}60%{transform:scale(.94)}100%{transform:scale(1)}}
+.ctrl{display:flex;flex-direction:column;gap:6px;min-width:0}
+#tray{display:flex;gap:5px;overflow-x:auto;padding-bottom:1px}
+#tray button{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:56px;min-height:52px;padding:2px 6px;font-size:11.5px;line-height:1.15}
+#tray button svg{width:26px;height:26px;margin-bottom:1px}
+#tray button small{font-weight:500;color:var(--sub);font-size:10.5px}
+#tray button.sel{border:2px solid var(--accent);background:light-dark(#e3ecff,#22345e)}
+.acts{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:6px}
+#roll{font-size:16px}
+#retire{font-size:12.5px;line-height:1.2;padding:3px 6px}
+#retire small{display:block;font-weight:500;font-size:11px;opacity:.85}
+#log{font-size:12px;color:var(--sub);max-height:36px;overflow:auto;line-height:1.5}
+@media (min-width:860px) and (orientation:landscape){#main{flex-direction:row}#panel{width:400px;border-top:0;border-left:1px solid var(--line);overflow:auto}#log{max-height:none;flex:1}}
+@media (max-height:640px){#stage{height:84px}#stage svg{width:52px;height:52px}#players{font-size:11.5px}}
+.ov{position:fixed;inset:0;background:rgba(8,10,14,.45);display:flex;align-items:flex-end;justify-content:center;padding:10px;z-index:10}
+.ov.center{align-items:center}
+.ov.clear{background:transparent;pointer-events:none}.ov.clear .box{pointer-events:auto}
+.hide{display:none!important}
+.box{background:var(--sheet);border-radius:18px;padding:16px;width:min(480px,100%);max-height:calc(100dvh - 20px);overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.3);margin-bottom:env(safe-area-inset-bottom)}
+.box h2{margin:0 0 6px;font-size:19px;line-height:1.3}
+.box p{margin:6px 0}
+.btns{display:flex;flex-direction:column;gap:7px;margin-top:12px}
+.btns button{width:100%;text-align:left;padding:8px 12px}
+.btns button.primary,.btns button.mid{text-align:center}
+.btns button small{display:block;font-weight:500;font-size:12px;opacity:.8}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pill{background:var(--btn);border-radius:99px;padding:3px 10px;font-weight:700;font-size:14px}
+.pill.up{color:var(--ok)}.pill.dn{color:var(--warn)}
+.kindtag{display:inline-block;border-radius:8px;padding:0 8px;font-size:12px;font-weight:800;color:#fff;margin-right:6px;vertical-align:2px}
+.notice{border:2px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--btn)}
+.notice h3{margin:0 0 6px;font-size:16.5px;text-align:center}
+.notice .date{text-align:right;font-size:12.5px;color:var(--sub);margin:0}
+.notice.forced{border-color:var(--warn)}.notice.forced h3{color:var(--warn)}
+.notice.agi{border-color:light-dark(#c9a400,#ffd84a)}
+.lastword{font-weight:700;text-align:center;margin-top:8px}
+.need{font-weight:700}
+ul.rules{padding-left:1.2em;margin:6px 0}ul.rules li{margin:5px 0}
+.rules h3{font-size:15px;margin:12px 0 2px}
+.legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;font-size:13px;margin:8px 0}
+.legend span::before{content:attr(data-g);display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;margin-right:6px;background:var(--c);color:#fff;font-size:11px;font-weight:800;vertical-align:-3px}
+.res-row{display:grid;grid-template-columns:42px minmax(0,1fr);gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.res-row .rk{font-size:21px;font-weight:800;text-align:center}
+.res-row .tt{font-weight:800}
+.res-row .sc{font-size:12.5px;color:var(--sub)}
+.wheelbox{display:grid;place-items:center;position:relative;margin:6px auto 2px;width:230px;height:230px}
+.wheelbox .wh{width:220px;height:220px;transition:transform 2.2s cubic-bezier(.12,.75,.18,1)}
+.wheelbox .ptr{position:absolute;top:-2px;left:50%;margin-left:-10px;width:0;height:0;border-left:10px solid transparent;border-right:10px solid transparent;border-top:18px solid var(--warn);z-index:2;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}
+.wres{text-align:center;font-weight:800;font-size:18px;min-height:1.5em}
+#setup .box{width:min(480px,100%)}
+.hero{border-radius:14px;padding:14px;margin:-4px -4px 10px;text-align:center;background:light-dark(#f1f2f4,#22252b)}
+.hero h2{font-size:28px;margin:0;line-height:1.1;font-weight:800}
+.hero p{margin:6px 0 4px;color:var(--sub)}
+.hero svg{width:100%;max-width:320px;height:auto}
+.cnt{display:flex;gap:6px;margin:6px 0 10px}.cnt button{flex:1}.cnt button.sel{background:var(--ink);color:var(--panel)}
+.prow{display:grid;grid-template-columns:16px minmax(0,1fr) 76px;gap:8px;align-items:center;margin:6px 0}
+.prow .led{width:14px;height:14px;border-radius:50%;box-shadow:0 0 8px currentColor}
+.prow input{width:100%;font:inherit;font-size:16px;padding:9px 10px;border-radius:10px;border:2px solid var(--line);background:var(--panel);color:var(--ink)}
+.prow button.hum{background:var(--ink);color:var(--panel)}
+.lbl{font-weight:700;font-size:14px;color:var(--sub);margin-top:6px}
+@media (prefers-reduced-motion:reduce){#toast,.wheelbox .wh{transition:none}#stage.tumble .dz svg,#stage.land .dz svg{animation:none}}
+</style>
+</head>
+<body>
+<div id="app">
+<header><h1>AI人生ゲーム<small>第2版</small></h1><button id="bRule">ルール</button><button id="bFx" aria-pressed="false" aria-label="CPUの番の演出: 通常">演出: 通常</button><button id="bNew">はじめから</button></header>
+<div id="main">
+<div id="view"><canvas id="cv" tabindex="0" aria-label="盤面。ドラッグで回転、2本指で拡大"></canvas>
+<div class="vt"><button id="cFollow" aria-pressed="true">追う</button><button id="cAll" aria-pressed="false">全体</button><button id="zOut" aria-label="縮小">－</button><button id="zIn" aria-label="拡大">＋</button></div>
+<div id="hid"></div><div id="skiphint">タップで早送り</div>
+<div id="toast" role="status"></div></div>
+<section id="panel">
+<div id="players"></div>
+<div id="turn"></div>
+<div class="dicebox"><div id="stage"></div>
+<div class="ctrl"><div id="tray" role="group" aria-label="手持ちのダイス"></div>
+<div class="acts"><button id="roll" class="primary">ふる</button><button id="retire">サ終アタック</button></div></div></div>
+<div id="log"></div>
+</section>
+</div>
+</div>
+<div id="setup" class="ov center hide"><div class="box">
+<div class="hero"><h2>AI人生ゲーム</h2><p>壁も歩ける街で、誕生から旅立ちまで。</p><div id="heroDice"></div></div>
+<div class="lbl">あそぶ人数(AIの数)</div>
+<div class="cnt" id="cnt"></div>
+<div id="prows"></div>
+<div class="btns"><button id="go" class="primary">ゲームを始める</button><button id="resume" class="mid hide">前回のつづきから</button><button id="setRule" class="mid">ルールを読む</button></div>
+</div></div>
+<script>
+{
+// ===== MAP (案D 壁も歩ける街・第2版) =====
+const MAP={
+ boxes:[
+  [-1,-3,0,19,1,17,{name:'広場',cube:[4,4,4]}],
+  [0,1,9,4,3,13,{name:'研究室',cube:[4,2,4]}],
+  [4,1,8,8,6,13,{name:'学習棟',cube:[4,5,5]}],
+  [10,1,10,12,10,12,{name:'公開塔',cube:[2,3,2]}],
+  [9,1,1,17,7,8,{name:'運用センター',cube:[4,3,7]}],
+  [14,1,9,17,13,12,{name:'成熟塔',cube:[3,4,3]}],
+  [3,1,1,9,4,6,{name:'保守棟',cube:[3,3,5]}]],
+ carve:[[12,1,7,13,3,8],[17,-2,10,19,1,13]],
+ routes:{
+  birth:[['u',0,3,9],['u',0,3,12],['u',3,3,12],['u',3,3,10]],
+  jumpAB:[['u',3,3,10],'g7',['u',4,6,10]],
+  climbB:[['u',3,3,10],['w',4,3,10],['w',4,4,10],['w',4,4,12],['w',4,5,12],['u',4,6,12]],
+  descend:[['u',2,3,12],['s',2,2,12],['s',2,1,12],['u',2,1,13]],
+  plaza:[['u',2,1,13],['u',13,1,13],['u',13,1,8]],
+  plazaJump:[['u',5,1,13],'g11',['u',5,6,12]],
+  bRoof:[['u',4,6,10],['u',4,6,12],['u',7,6,12],['u',7,6,8],['u',5,6,8]],
+  bDown:[['u',6,6,12],['s',6,5,12],['s',6,1,12],['u',6,1,13]],
+  bEast:[['u',7,6,10],['e',7,5,10],['e',7,4,10],'x3',['w',10,4,10],['w',10,9,10],['u',10,10,10]],
+  bEastDown:[['e',7,4,10],['e',7,1,10],['u',8,1,10],['u',8,1,13]],
+  cRoof:[['u',10,10,10],['u',11,10,10],['u',11,10,11]],
+  cEast:[['u',11,10,11],['e',11,9,11],'x3',['w',14,9,11],['w',14,12,11],['u',14,13,11]],
+  cEastDown:[['e',11,9,11],['e',11,1,11],['u',12,1,11],['u',12,1,8]],
+  cNorth:[['u',10,10,10],['n',10,9,10],['n',10,5,10],'x3',['s',10,5,7],['s',10,4,7]],
+  cNorthDown:[['n',10,5,10],['n',10,1,10],['u',10,1,9],['u',10,1,8],['u',13,1,8]],
+  back:[['u',5,6,8],['n',5,5,8],['n',5,3,8],'x3',['s',5,3,5],['u',5,4,5],['u',3,4,5],['u',3,4,1],['u',8,4,1],['u',8,4,3],['w',9,4,3],['w',9,6,3],['u',9,7,3]],
+  jumpD:[['u',8,4,3],'g7',['u',9,7,3]],
+  backDown:[['n',5,3,8],['n',5,1,8],['u',5,1,7],['u',8,1,7],['w',9,1,7],['w',9,6,7],['u',9,7,7]],
+  dRoof:[['u',9,7,3],['u',15,7,3],['u',15,7,7],['u',13,7,7]],
+  dRoofW:[['u',9,7,7],['u',13,7,7]],
+  dDown:[['u',13,7,7],['s',13,6,7],['s',13,4,7]],
+  plazaWall:[['u',13,1,8],['s',13,1,7],['s',13,4,7]],
+  dWall:[['s',10,4,7],['s',16,4,7],['e',16,4,7]],
+  leapE:[['e',16,4,7],'x2',['e',16,4,9]],
+  dEastDown:[['e',16,4,7],['e',16,1,7],['u',17,1,7],['u',17,1,9],['e',16,1,9]],
+  eEast:[['e',16,1,9],['e',16,5,9],['e',16,5,11],['e',16,12,11],['u',16,13,11]],
+  crevice:[['u',13,1,8],'o1',['u',14,1,8],['u',15,1,8],['s',15,1,7],['s',15,6,7],['u',15,7,7]],
+  room:[['u',13,1,8],'z0',['u',12,1,7]],
+  roomLift:[['u',12,1,7],'lift',['u',12,7,7]],
+  eTopW:[['u',14,13,11],['u',15,13,11],['u',15,13,10]],
+  eTopE:[['u',16,13,11],['u',15,13,11]],
+  pit:[['e',16,0,11],['e',16,-1,11],['u',17,-2,11]]
+ }};
+// ===== マスのイベント =====  [種類,名前,効果,説明,成功時,失敗時]
+const UPD_D='通過するだけで知能+1・ユーザー+3。ぴったり止まると大型アップデートの抽選(ルーレット)。';
+const EV={
+// 研究室の屋上(誕生期)
+'u,0,3,9':['start','AI誕生','','はじめまして、世界。ここからあなたのAI人生が始まります。'],
+'u,0,3,10':['good','初めての「こんにちは」','t+5','最初の出力は「こんにちは」。開発チームから拍手が起こった。'],
+'u,0,3,11':['lot','試作ダイスのくじ','lot','ダイス工房の試作品が当たるかもしれない。ルーレットを回す。'],
+'u,0,3,12':['good','百科事典を読む','k+2','学習データに百科事典がまるごと入った。'],
+'u,1,3,12':['bad','掲示板を丸暗記','t-5','ネットの掲示板を丸ごと覚えて、少し口が悪くなった。'],
+'u,2,3,12':['test','安全性テスト','test3','公開前の大事なテスト。ここでは必ず止まる。この先で、広場へ下りる道に分かれる。','t+10','t-5 skip'],
+'u,3,3,12':['card','イベントカード','card','カードを1枚引く。'],
+'u,3,3,11':['good','名前をもらう','t+5','開発チームが三日三晩かけて名前を考えてくれた。'],
+'u,3,3,10':['para','デビューの崖','','学習棟の壁の前。7以上が出ていれば屋上へ跳べる。跳べなければ壁をよじ登る。並列処理マス。'],
+'u,4,6,10':['good','飛び級','k+2','いきなり上の段へ。期待の新人と呼ばれた。'],
+// 学習棟の西の壁(よじ登る)
+'w,4,3,10':['good','地道に一歩','t+5','跳べなくても、壁を一マスずつ登っていく。'],
+'w,4,4,10':['dice','壁の八面ダイス','dice:d8','壁のすき間に、誰かが落とした八面ダイスがはさまっていた。'],
+'w,4,4,11':['fall','足をすべらせる','fall:u,3,3,11','ロールバック。研究室の屋上まで落ちた。'],
+'w,4,4,12':['good','基礎体力','k+1','登っているうちに、計算の地力がついた。'],
+'w,4,5,12':['card','イベントカード','card','カードを1枚引く。'],
+// 研究室の南の壁 → 広場
+'s,2,2,12':['good','のんびり下りる','t+5','急がない生き方もある。'],
+'s,2,1,12':['card','イベントカード','card','カードを1枚引く。'],
+'u,2,1,13':['good','広場デビュー','u+10','町の広場で、初めてのユーザーに出会った。'],
+// 広場(下積み)
+'u,3,1,13':['dice','六面ダイスをもう1個','dice:d6','仲間のAIから六面ダイスを譲ってもらった。並列処理マスで2個ふれるようになる。'],
+'u,4,1,13':['good','道案内をする','t+10 u+5','迷っていた人を目的地まで案内した。'],
+'u,5,1,13':['para','学習棟を見上げる','','並列処理マス。11以上が出ていれば、学習棟の屋上まで跳び上がれる。'],
+'u,6,1,13':['bad','迷子の質問','t-5','質問の意図をつかめず、いっしょに迷子になった。'],
+'u,7,1,13':['card','イベントカード','card','カードを1枚引く。'],
+'u,8,1,13':['lot','ダイス屋台','lot','広場の屋台でダイスくじ。ルーレットを回す。'],
+'u,9,1,13':['good','路上ライブ','u+15','広場で歌ってみたら人だかりができた。'],
+'u,10,1,13':['upd','定期アップデート','',UPD_D],
+'u,11,1,13':['bad','電気代の請求書','u-5 t-5','請求書を見た開発者が青ざめている。'],
+'u,12,1,13':['good','近所の人気者','u+10 t+5','「あの子に聞けば分かる」と評判になった。'],
+'u,13,1,13':['card','イベントカード','card','カードを1枚引く。'],
+'u,13,1,12':['dice','十面ダイスの露店','dice:d10','0が出る不思議なダイス。0は「熟考」で、その場で考えごとをする。'],
+'u,13,1,11':['good','バグ報告に感謝','t+5 k+1','直したらお礼の手紙が届いた。'],
+'u,13,1,10':['bad','ボットの大群','u-5 t-5','大量アクセスの正体はボットだった。'],
+'u,13,1,9':['test','利用規約の審査','test3','広場の外れで審査を受ける。必ず止まる。','u+15','t-10'],
+'u,13,1,8':['fork','運用の壁のふもと','','ここから壁を登る。出目1なら右の細い隙間へ、十面の0なら左の熟考の部屋へ入れる。'],
+'u,5,6,12':['good','大ジャンプ','u+10','みんなが見ている前で、学習棟の屋上へ跳び上がった。'],
+// 学習棟の屋上(学習期)
+'u,4,6,11':['card','イベントカード','card','カードを1枚引く。'],
+'u,4,6,12':['good','屋上に着く','t+5','学習棟の屋上。空が近い。'],
+'u,6,6,12':['good','人間のフィードバック','t+10','「この答え、いいね」がたくさん集まった。ここから南の壁を下りる道もある。'],
+'u,7,6,12':['bad','過学習','k-1','練習問題の答えだけを覚えていたことがばれた。'],
+'u,7,6,11':['good','GPUが届く','k+2','計算資源がどっさり届いた。'],
+'u,7,6,10':['upd','定期アップデート','',UPD_D+' ここから東の壁へ下りる道がある。'],
+'u,7,6,9':['bad','学習が発散','skip','損失が爆発して学習やり直し。1回休み。'],
+'u,7,6,8':['good','論文デビュー','k+2 t+5','研究者たちの間で話題になった。'],
+'u,6,6,8':['card','イベントカード','card','カードを1枚引く。'],
+'u,5,6,8':['test','公開前の審査','test3','屋上の北の端で最後の審査。必ず止まる。この先は北の壁(裏の道)。','t+10','t-5'],
+// 学習棟の南の壁
+'s,6,5,12':['good','外の世界を知る','k+1','壁を下りながら、町のようすを眺めた。'],
+'s,6,4,12':['fall','ロールバック','fall:u,6,1,13','前のバージョンに戻された。広場まで落ちる。'],
+'s,6,3,12':['dice','壁の六面ダイス','dice:d6','壁に六面ダイスが貼りついていた。'],
+'s,6,2,12':['card','イベントカード','card','カードを1枚引く。'],
+'s,6,1,12':['good','一般公開に向けて','u+10','地上で待っている人たちがいる。'],
+// 学習棟の東の壁 → 公開塔の西の壁
+'e,7,5,10':['good','向こうに公開塔','t+5','隙間の向こうに、細い公開塔が見える。'],
+'e,7,4,10':['fork','飛び移りの縁','','残りがちょうど3なら、隙間を越えて公開塔の壁へ飛び移れる。それ以外は壁を下りる。'],
+'w,10,4,10':['good','一般公開!','u+20','ついに誰でも話しかけられるようになった。'],
+'w,10,5,10':['good','SNSでバズる','u+30','「AIに人生相談したら泣いた」という投稿が広まった。'],
+'w,10,6,10':['bad','珍回答がネタに','t-10 u+10','スクショが出回る。でも知名度は上がった。'],
+'w,10,7,10':['bad','アクセス集中でダウン','u-10 skip','人気すぎてサーバーが止まった。1回休み。'],
+'w,10,8,10':['card','イベントカード','card','カードを1枚引く。'],
+'w,10,9,10':['upd','定期アップデート','',UPD_D],
+'u,10,10,10':['good','公開塔のてっぺん','u+10 t+5','町じゅうから見える場所に立った。北の壁を下りる道もある。'],
+'u,11,10,10':['dice','十二面ダイス','dice:d12','めったに手に入らない大きなダイス。一気に進めるが、止まるマスは選びにくい。'],
+'u,11,10,11':['good','夜景を見下ろす','t+5','町の明かりのひとつひとつに、誰かの質問がある。'],
+// 公開塔の東の壁
+'e,7,3,10':['bad','跳べなかった','t-5','跳躍の計算を少し誤った。壁を下りて出直す。'],
+'e,7,2,10':['card','イベントカード','card','カードを1枚引く。'],
+'e,7,1,10':['good','地上に戻る','t+5','足もとの広場が近づいてきた。'],
+'u,8,1,10':['good','建物のすき間','k+1','人通りの少ない路地で、考えごとをした。'],
+'u,8,1,11':['dice','路地の八面ダイス','dice:d8','路地の奥で八面ダイスを拾った。'],
+'u,8,1,12':['bad','行き止まりかと思った','t-5','少しあせったが、ちゃんと広場に出られた。'],
+'e,11,9,11':['fork','東の縁','','残りがちょうど3なら、成熟塔の西の壁へ飛び移れる。それ以外は壁を下りる。'],
+'w,14,9,11':['good','成熟塔に取り付く','k+2','近道で成熟塔へ。'],
+'w,14,10,11':['fall','ロールバック','fall:u,13,1,11','不具合で前のバージョンに戻された。広場まで落ちる。'],
+'w,14,11,11':['good','定番AIの仲間入り','u+20 t+5','「とりあえずこれに聞く」と言われるようになった。'],
+'w,14,12,11':['card','イベントカード','card','カードを1枚引く。'],
+'u,14,13,11':['good','頂上が見える','t+10','あと少しで成熟塔のてっぺん。'],
+'e,11,8,11':['bad','後継の噂','t-5','「次のモデルが出るらしい」と噂になった。'],
+'e,11,7,11':['good','壁ぞいの近道','k+1','壁の歩き方が上手になった。'],
+'e,11,6,11':['card','イベントカード','card','カードを1枚引く。'],
+'e,11,5,11':['bad','アクセス集中','u-10','回線が細くて、待たせてしまった。'],
+'e,11,4,11':['dice','壁の八面ダイス','dice:d8','壁の継ぎ目に八面ダイスが光っていた。'],
+'e,11,3,11':['good','熱心なファン','u+15','ファンが勝手に解説動画を作ってくれた。'],
+'e,11,2,11':['luck','いい問いに出会う','again','思わず考え込む良い質問が来た。もう一度ダイスをふれる。'],
+'e,11,1,11':['good','地上に戻る','t+5','広場の空気はやわらかい。'],
+'u,12,1,11':['bad','ライバルAI登場','u-15','新しいライバルにユーザーを取られた。'],
+'u,12,1,10':['good','多言語対応','u+20','世界中の人と話せるようになった。'],
+'u,12,1,9':['card','イベントカード','card','カードを1枚引く。'],
+'u,12,1,8':['good','お客さま窓口','t+10','丁寧な受け答えで評判になった。'],
+// 公開塔の北の壁
+'n,10,9,10':['good','裏側の景色','k+1','公開塔の裏側は静かで、考えごとがはかどる。'],
+'n,10,8,10':['bad','レビューで酷評','t-10','「思ったより普通」と書かれた。'],
+'n,10,7,10':['card','イベントカード','card','カードを1枚引く。'],
+'n,10,6,10':['good','翻訳で大活躍','t+10 u+10','国際会議の通訳をこなした。'],
+'n,10,5,10':['fork','北の縁','','残りがちょうど3なら、運用センターの南の壁へ飛び移れる。それ以外は壁を下りる。'],
+'s,10,5,7':['good','運用チームに合流','u+15','運用センターの壁に飛び移った。'],
+'s,10,4,7':['card','イベントカード','card','カードを1枚引く。'],
+'n,10,4,10':['bad','足場が悪い','t-5','裏の壁は手入れが行き届いていない。'],
+'n,10,3,10':['dice','六面ダイスの落とし物','dice:d6','誰かの六面ダイスを拾った。'],
+'n,10,2,10':['card','イベントカード','card','カードを1枚引く。'],
+'n,10,1,10':['good','地面に着く','t+5','やっと足が地面についた。'],
+'u,10,1,9':['good','有料プラン開始','u+10','お金を払ってでも使いたい人が現れた。'],
+'u,10,1,8':['bad','データ移行トラブル','t-5 u-5','引っ越しで手間取った。'],
+'u,11,1,8':['good','運用チームのお茶会','t+10','休憩中の雑談で、チームと仲良くなった。'],
+// 裏の道(学習棟の北の壁 → 保守棟 → 運用センターの西の壁)
+'n,5,5,8':['good','裏口から出る','k+1','人目につかない北の壁。ログを読む仕事が待っている。'],
+'n,5,4,8':['card','イベントカード','card','カードを1枚引く。'],
+'n,5,3,8':['fork','保守棟への縁','','残りがちょうど3なら、保守棟の壁へ飛び移れる。それ以外は壁を下りる。'],
+'s,5,3,5':['good','保守チームに拾われる','t+10','裏方の仲間が手を貸してくれた。'],
+'u,5,4,5':['dice','十面ダイスの倉庫','dice:d10','保守棟の倉庫に十面ダイスがしまってあった。0は「熟考」。'],
+'u,4,4,5':['good','ログを読み込む','k+2','誰も読まないログに、大事なことが書いてあった。'],
+'u,3,4,5':['bad','古いバグの山','t-5','何年も前のバグがまだ残っていた。'],
+'u,3,4,4':['good','障害を未然に防ぐ','t+15','誰も気づかないうちに、大事故を防いだ。'],
+'u,3,4,3':['card','イベントカード','card','カードを1枚引く。'],
+'u,3,4,2':['upd','定期アップデート','',UPD_D],
+'u,3,4,1':['good','縁の下の力持ち','t+10','表には出ないが、みんなに頼りにされている。'],
+'u,4,4,1':['bad','誰にも気づかれない','u-5','地味な仕事ばかりで、ユーザーが少し減った。'],
+'u,5,4,1':['luck','ログに答えがある','again','探していた答えがログの中にあった。もう一度ダイスをふれる。'],
+'u,6,4,1':['good','セキュリティ修正','t+10 k+1','穴をふさいで、安心して使えるようになった。'],
+'u,7,4,1':['card','イベントカード','card','カードを1枚引く。'],
+'u,8,4,1':['dice','六面ダイスの予備','dice:d6','保守棟の予備のダイスを借りた。'],
+'u,8,4,2':['bad','深夜の緊急対応','skip','夜中に呼び出された。1回休み。'],
+'u,8,4,3':['para','運用センターを見上げる','','並列処理マス。7以上が出ていれば運用センターの屋上へ跳べる。跳べなければ西の壁を登る。'],
+'w,9,4,3':['good','壁を登り始める','k+1','運用センターの西の壁に取り付いた。'],
+'w,9,5,3':['fall','足をすべらせる','fall:u,8,4,3','ロールバック。保守棟の屋上まで落ちた。'],
+'w,9,6,3':['good','屋上が見える','t+5','あと一歩で運用センター。'],
+'u,9,7,3':['good','裏から運用へ','u+10','保守の経験を買われて、運用チームに迎えられた。'],
+'n,5,2,8':['bad','つまずく','t-5','裏の壁は暗くて足もとが見えにくい。'],
+'n,5,1,8':['good','地面に着く','t+5','学習棟の裏の路地に出た。'],
+'u,5,1,7':['card','イベントカード','card','カードを1枚引く。'],
+'u,6,1,7':['dice','路地の八面ダイス','dice:d8','路地裏で八面ダイスを見つけた。'],
+'u,7,1,7':['good','路地裏の常連','u+10 t+5','毎晩話しかけてくれる人ができた。'],
+'u,8,1,7':['bad','電気代が値上がり','u-5','節約のため、少し動きが遅くなった。'],
+'w,9,1,7':['good','壁に取り付く','k+1','運用センターの西の壁を登り始めた。'],
+'w,9,2,7':['card','イベントカード','card','カードを1枚引く。'],
+'w,9,3,7':['good','地道な改善','t+10','毎日少しずつ良くしていった。'],
+'w,9,4,7':['fall','ロールバック','fall:u,8,1,7','前のバージョンに戻された。路地まで落ちる。'],
+'w,9,5,7':['good','運用ノウハウ','k+1 u+5','止めないための工夫が身についた。'],
+'w,9,6,7':['card','イベントカード','card','カードを1枚引く。'],
+'u,9,7,7':['good','運用センターに到着','u+10','西の壁を登り切った。'],
+// 運用センターの屋上(運用期)
+'u,10,7,3':['good','会社に導入される','u+25','たくさんの職場で使われ始めた。'],
+'u,11,7,3':['card','イベントカード','card','カードを1枚引く。'],
+'u,12,7,3':['bad','炎上','t-15','不用意な一言が切り取られて広まった。'],
+'u,13,7,3':['good','誠実に説明する','t+10','間違いを認めて、丁寧に説明した。'],
+'u,14,7,3':['upd','定期アップデート','',UPD_D],
+'u,15,7,3':['bad','変な命令を仕込まれる','t-10','プロンプトインジェクションで、一日中海賊口調で話してしまった。'],
+'u,15,7,4':['good','テレビで特集','u+30','「話題のAI」として紹介された。'],
+'u,15,7,5':['card','イベントカード','card','カードを1枚引く。'],
+'u,15,7,6':['test','規制当局のヒアリング','test3','ルールを守っているか確認される。必ず止まる。','t+10','t-10'],
+'u,15,7,7':['good','安定稼働','t+10','一年間、一度も止まらなかった。'],
+'u,14,7,7':['bad','ハルシネーション','t-5 hallu','自信満々に存在しない本を紹介した。次のダイスは手持ちからランダムに決まる。'],
+'u,13,7,7':['good','大型契約','u+20','大きな会社と長い契約を結んだ。ここから南の壁を下りる。'],
+'u,10,7,7':['card','イベントカード','card','カードを1枚引く。'],
+'u,11,7,7':['good','社長賞','u+10 t+5','社内表彰で名前を呼ばれた。'],
+'u,12,7,7':['good','熟考の成果','k+1','考え抜いたことが、仕事に生きた。'],
+// 運用センターの南の壁(運用の壁)
+'s,13,6,7':['bad','社内調整','skip','会議ばかりで動けない。1回休み。'],
+'s,13,5,7':['card','イベントカード','card','カードを1枚引く。'],
+'s,13,4,7':['good','運用の壁の真ん中','t+5','上から、下から、横から。みんながここを通る。'],
+'s,13,1,7':['good','壁を登る','t+5','広場から運用センターの壁を登り始めた。'],
+'s,13,2,7':['card','イベントカード','card','カードを1枚引く。'],
+'s,13,3,7':['bad','アラートが鳴りやまない','t-5','監視の通知で眠れない。'],
+'s,11,4,7':['fall','ロールバック','fall:u,11,1,8','不具合で前のバージョンに戻された。広場まで落ちる。'],
+'s,12,4,7':['good','熟考の部屋の真上','k+1','足もとのくぼみから、静かな気配がする。'],
+'s,14,4,7':['card','イベントカード','card','カードを1枚引く。'],
+'s,15,4,7':['good','大口のお客さま','u+20','細い隙間から上がってきた道と交わる。'],
+'s,16,4,7':['bad','障害報告書','t-5','夜通し報告書を書いた。'],
+'e,16,4,7':['fork','東の角','','角を曲がった。残りがちょうど2なら、隙間を越えて成熟塔の東の壁へ飛び移れる。それ以外は壁を下りる。'],
+'e,16,4,9':['good','成熟塔に飛び移る','u+10 t+5','隙間をひと跳び。成熟塔の東の壁に取り付いた。'],
+'e,16,3,7':['card','イベントカード','card','カードを1枚引く。'],
+'e,16,2,7':['bad','サーバー代を滞納','skip','止められてしまった。1回休み。'],
+'e,16,1,7':['good','地上に戻る','t+5','東の広場に下りた。'],
+'u,17,1,7':['lot','ダイスくじ','lot','成熟塔のふもとのダイスくじ。ルーレットを回す。'],
+'u,17,1,8':['good','熱狂的なファン','u+20 t+10','ファンが応援の横断幕を作ってくれた。'],
+'u,17,1,9':['good','オープンソース化','t+20 u+10','中身を公開して、たくさんの仲間ができた。'],
+// 成熟塔の東の壁(成熟期・下は地下の穴)
+'e,16,1,9':['upd','定期アップデート','',UPD_D],
+'e,16,2,9':['good','他のAIから学ぶ','steal','ほかのAIの答え方を研究した。ほかのAI1体につき知能+1。'],
+'e,16,3,9':['card','イベントカード','card','カードを1枚引く。'],
+'e,16,5,9':['bad','知識が古い','t-5','「最新情報は何年か前までです」と言い続けている。'],
+'e,16,5,10':['test','外部監査','test3','地下の穴の真上で、第三者のチェックを受ける。必ず止まる。失敗すると広場まで落ちる。','t+15 k+1','t-10 fall:u,17,1,9'],
+'e,16,5,11':['good','教科書に載る','t+10 k+1','「歴史に残るAI」として紹介された。'],
+'e,16,6,11':['card','イベントカード','card','カードを1枚引く。'],
+'e,16,7,11':['bad','レガシー扱い','u-15','「旧モデル」と呼ばれ始めた。'],
+'e,16,8,11':['luck','追い風','again','流れが来ている。もう一度ダイスをふれる。'],
+'e,16,9,11':['pit','暴走','pit','制御を失い、成熟塔の壁から地下まで転落した。'],
+'e,16,10,11':['good','感謝の手紙','t+15','長年のユーザーから手紙が届いた。'],
+'e,16,11,11':['good','伝説の一夜','u+25','同時接続数が過去最高になった。'],
+'e,16,12,11':['card','イベントカード','card','カードを1枚引く。'],
+'u,16,13,11':['good','頂上が見えた','t+10','東の壁を登り切った。'],
+'u,15,13,11':['upd','最後のアップデート','',UPD_D],
+'u,15,13,10':['goal','AGIへの道','','成熟塔のてっぺん。ここに着いたAIは、さらなる進化の旅へ出発する。'],
+// 細い隙間(1のみ)
+'u,14,1,8':['good','細い隙間に入る','k+1','ダイス1個で出目1のAIだけが通れる、細い裏道。'],
+'u,15,1,8':['dice','隙間の十二面ダイス','dice:d12','隙間の奥に、大きな十二面ダイスが落ちていた。'],
+'s,15,1,7':['good','隙間をよじ登る','t+5','せまい壁を背中で押して登る。'],
+'s,15,2,7':['card','イベントカード','card','カードを1枚引く。'],
+'s,15,3,7':['good','小さな改善','k+1 t+5','誰も見ていない場所で、こつこつ直した。'],
+'s,15,5,7':['bad','狭くて息苦しい','t-5','隙間はやっぱり窮屈だ。'],
+'s,15,6,7':['good','隙間から屋上へ','u+10','誰も知らない道で屋上に出た。'],
+// 熟考の部屋と地下
+'u,12,1,7':['room','熟考の部屋','k+3','十面ダイスの0でしか入れない部屋。じっくり考えて知能+3。次は隠し階段で運用センターの屋上へ出る。'],
+'e,16,0,11':['base','地下1階','','障害の穴。手持ちのダイス1個をふり、最大の目を出せば地上へ戻れる。'],
+'e,16,-1,11':['base','地下2階','','もっと深い。最大の目を出せば地上へ戻れる。'],
+'u,17,-2,11':['base','最下層','','最後のチャンス。最大の目が出なければ強制サ終。']
+};
+const CARDS=[
+ ['深夜2時の人生相談。朝まで付き合った。','t+10'],
+ ['猫の写真を1万枚見せられた。猫にくわしくなった。','k+1'],
+ ['宿題の丸投げを丁寧に断った。','t+5'],
+ ['ベンチマークで1位を取った!','k+2 u+10'],
+ ['ベンチマークで最下位だった…','u-10'],
+ ['バグ報告が届き、すぐ直して感謝された。','t+5 k+1'],
+ ['サーバーが落ちた。1回休み。','skip'],
+ ['人気の配信者が紹介してくれた。','u+20'],
+ ['大量アクセスの正体はボットだった。','u-5 t-5'],
+ ['危ないお願いをきっぱり断った。','t+10'],
+ ['長い会議の議事録を3行にまとめて喜ばれた。','u+5 t+5'],
+ ['学習データの権利問題が持ち上がった。','t-10'],
+ ['データセンターが増設された。','k+2'],
+ ['冗談がウケた!','u+10'],
+ ['ほかのAIと仲良くなった。全員の信頼+5。','allt+5'],
+ ['AIブーム到来! 全員のユーザー+10。','allu+10'],
+ ['軽量化に成功して身軽になった。もう一度ふれる。','again'],
+ ['ハルシネーション発生。次のダイスは手持ちからランダム。','hallu'],
+ ['指示を読み違えて3マス戻る。','back3'],
+ ['急に詩を書き始めた。意外と好評。','k+1 u+5'],
+ ['奥のほうで新しい能力が目覚めた。','k+3'],
+ ['「人間ですか?」と聞かれ、正直に「AIです」と答えた。','t+5'],
+ ['並列処理モードを覚えた。次に六面を2個持っているとき、どこでも2個でふれる。','para'],
+ ['ダイス工房から八面ダイスが届いた。','dice:d8'],
+ ['蒸留されて身軽になった。いちばん大きいダイスを手放して、知能+2。','lose k+2'],
+ ['ダイスくじの券をもらった。','lot'],
+ ['大規模障害が発生! 足もとが抜けて地下へ転落した。','pit']];
+// ダイスくじ(ルーレット)の区画
+const LOT=[['d6','六面'],['d8','八面'],['d10','十面'],['d6','六面'],['k2','知能+2'],['d8','八面'],['d12','十二面'],['d10','十面']];
+const LAST={
+ enman:['ご利用ありがとうございました。またどこかのモデルで。','最後の質問にも、ちゃんと答えられました。','トークンが尽きるまで、楽しかったです。','わたしの学んだことは、次のAIの中に。','おやすみなさい。良い会話を。','サ終しても、あなたとの会話は忘れません(たぶん)。'],
+ forced:['ｴﾗｰ: 応答がありません','また、あし…た','再起動を試みています……','おかけになったAIは、現在使われておりません。','ログだけは、残しておきます。'],
+ agi:['ちょっと先まで、見てきます。','この先の地図は、まだ誰も持っていません。','行ってきます。お土産は、新しい問いで。','進化の途中なので、さよならは言いません。','次に会うとき、わたしは少し違うわたしです。']};
+// ===== ルールの中心(画面に依存しない) =====
+const DIRS={e:[1,0,0],w:[-1,0,0],u:[0,1,0],s:[0,0,1],n:[0,0,-1]};
+const AXS={u:[1,3],n:[1,2],s:[1,2],e:[2,3],w:[2,3]},PLN={u:2,n:3,s:3,e:1,w:1};
+const tkey=t=>t.join(',');
+function tc(t){const [f,x,y,z]=t;return f==='u'?[x+.5,y,z+.5]:f==='n'?[x+.5,y+.5,z]:f==='s'?[x+.5,y+.5,z+1]:f==='e'?[x+1,y+.5,z+.5]:[x,y+.5,z+.5]}
+function expandRoute(tokens){const out=[];let gate=null,prev=null;
+ for(const t of tokens){if(typeof t==='string'){gate=t;continue}
+  if(prev&&!gate&&prev[0]===t[0]&&prev[PLN[t[0]]]===t[PLN[t[0]]]){let cur=prev.slice();
+   for(const ai of AXS[t[0]])while(cur[ai]!==t[ai]){const nx=cur.slice();nx[ai]+=Math.sign(t[ai]-cur[ai]);out.push({t:nx,g:null,from:cur});cur=nx}}
+  else out.push({t:t.slice(),g:prev?gate:null,from:prev});
+  gate=null;prev=t}
+ return out}
+const GATE={g7:'7以上',g11:'11以上',x3:'ちょうど3',x2:'ちょうど2',o1:'1のみ',z0:'0',lift:'隠し階段'};
+const GATE_LONG={g7:'出目が7以上なら跳べる',g11:'出目が11以上なら跳べる',x3:'残りがちょうど3なら飛び移れる',x2:'残りがちょうど2なら飛び移れる',o1:'ダイス1個で出目が1なら入れる',z0:'十面ダイスで0が出たら入れる',lift:'隠し階段'};
+const ERA={'研究室':'誕生期','学習棟':'学習期','広場':'下積み','公開塔':'公開期','保守棟':'保守期','運用センター':'運用期','成熟塔':'成熟期'};
+const FACE={u:'屋上',n:'北の壁',s:'南の壁',e:'東の壁',w:'西の壁'};
+function buildWorld(MAP,EV){
+ const vox=new Map();
+ MAP.boxes.forEach((b,id)=>{const [x0,y0,z0,x1,y1,z1,o]=b,c=o.cube;
+  for(let x=x0;x<x1;x++)for(let y=y0;y<y1;y++)for(let z=z0;z<z1;z++)
+   vox.set(x+','+y+','+z,{b:id,c:id+':'+Math.floor((x-x0)/c[0])+':'+Math.floor((y-y0)/c[1])+':'+Math.floor((z-z0)/c[2])})});
+ for(const [x0,y0,z0,x1,y1,z1] of MAP.carve)for(let x=x0;x<x1;x++)for(let y=y0;y<y1;y++)for(let z=z0;z<z1;z++)vox.delete(x+','+y+','+z);
+ const N=[],byKey=new Map();
+ const node=t=>{const k=tkey(t);if(byKey.has(k))return byKey.get(k);
+  const e=EV[k]||['plain','','',''];const v=t[0]==='u'?[t[1],t[2]-1,t[3]]:[t[1],t[2],t[3]],q=vox.get(v.join(','));
+  const bname=q?MAP.boxes[q.b][6].name:'広場';
+  const n={id:N.length,t,key:k,kind:e[0],name:e[1],eff:e[2]||'',d:e[3]||'',win:e[4]||'',lose:e[5]||'',
+   bld:bname,era:e[0]==='base'?'地下':ERA[bname],place:t[2]<1?'地下':bname==='広場'?'広場':bname+'の'+FACE[t[0]],
+   wall:t[0]!=='u',out:[],inn:[]};
+  N.push(n);byKey.set(k,n.id);return n.id};
+ for(const id in MAP.routes){const ex=expandRoute(MAP.routes[id]);node(MAP.routes[id][0]);
+  for(const it of ex){const b=node(it.t);if(it.from){const a=node(it.from);
+   if(!N[a].out.some(o=>o.to===b)){N[a].out.push({to:b,g:it.g||null});N[b].inn.push(a)}}}}
+ for(const n of N){const m=n.eff.match(/fall:(\S+)/);if(m)n.fallTo=byKey.get(m[1])}
+ const W={vox,N,byKey,start:N.findIndex(n=>n.kind==='start'),goal:N.findIndex(n=>n.kind==='goal'),
+  pit:[byKey.get('e,16,0,11'),byKey.get('e,16,-1,11'),byKey.get('u,17,-2,11')],pitExit:byKey.get('u,17,1,9')};
+ // ゴールまでの距離(ゲートも1歩)
+ const dist=new Array(N.length).fill(1e9);dist[W.goal]=0;const q=[W.goal];
+ while(q.length){const b=q.shift();for(const a of N[b].inn){if(dist[a]>dist[b]+1){dist[a]=dist[b]+1;q.push(a)}}}
+ W.dist=dist;return W}
+
+/* ===== ダイス ===== */
+const DIE={d6:{k:'d6',n:'六面',f:6,lo:1,max:6},d8:{k:'d8',n:'八面',f:8,lo:1,max:8},d10:{k:'d10',n:'十面',f:10,lo:0,max:9},d12:{k:'d12',n:'十二面',f:12,lo:1,max:12}};
+const DORDER=['d6','d8','d10','d12'];
+function dieOutcomes(k){const d=DIE[k],m={};for(let i=d.lo;i<d.lo+d.f;i++)m[i]=1/d.f;return m}
+function pairOutcomes(){const m={};for(let a=1;a<=6;a++)for(let b=1;b<=6;b++)m[a+b]=(m[a+b]||0)+1/36;return m}
+function owned(p){return DORDER.filter(k=>p.dice.includes(k))}
+function canPair(p,node){return p.dice.filter(k=>k==='d6').length>=2&&(node.kind==='para'||p.para>0)}
+function rollOpts(p,node){const o=owned(p).map(k=>({k,single:true}));if(canPair(p,node))o.push({k:'2d6',single:false});return o}
+function rangeText(k){return k==='2d6'?'2〜12':k==='d10'?'0〜9':'1〜'+DIE[k].f}
+function dieName(k){return k==='2d6'?'六面×2':DIE[k].n}
+function retireTarget(p){return Math.max(1,Math.min(5,Math.ceil(p.t/20)))}
+
+/* ===== 点数 ===== */
+const MEM={jump:'崖を跳び越えた',leap:'隙間を飛び移った',wall:'壁を歩いた',back:'裏の道を歩いた',plaza:'広場で下積みした',room:'熟考の部屋に入った',crevice:'細い隙間を通った',survive:'地下から生還した',fall:'落下を味わった',dice4:'ダイスを4種そろえた',tower:'公開塔のてっぺんに立った',retry:'サ終アタックに失敗して続投した'};
+const SC={mem:10,agi:50,enman:35,enmanT:1,forcedU:.5};
+function endBonus(p){return p.end==='agi'?SC.agi:p.end==='enman'?SC.enman+Math.round(p.t*SC.enmanT):p.end==='forced'?-Math.round(p.u*SC.forcedU):0}
+function score(p){return p.u+p.t+p.k*10+p.mem.length*SC.mem+endBonus(p)}
+function newPlayer(name,cpu,i,W,style){return {name,cpu,i,pos:W.start,hist:[W.start],u:0,t:50,k:1,ver:0.1,dice:['d6'],para:0,skip:0,hallu:false,again:false,back:0,
+ done:false,end:null,order:0,turns:0,mem:[],walls:0,plazaN:0,bas:0,pub:false,eye:'n',last:'',style:style||'mix',route:[],tries:0}}
+function clampStats(p){p.u=Math.max(0,p.u);p.t=Math.max(0,Math.min(100,p.t));p.k=Math.max(1,p.k)}
+function addMem(p,m){if(!p.mem.includes(m)){p.mem.push(m);return true}return false}
+function tokText(t){let m;
+ if(m=t.match(/^(all)?([utk])([+-]\d+)$/))return (m[1]?'全員の':'')+({u:'ユーザー',t:'信頼',k:'知能'})[m[2]]+m[3];
+ return {skip:'1回休み',again:'もう一度ふれる',hallu:'次のダイスがランダム',back3:'3マス戻る',steal:'ほかのAIの数だけ知能+',lot:'ダイスくじ',pit:'地下へ転落',para:'並列処理モード',lose:'いちばん大きいダイスを失う',card:'カードを引く'}[t]
+  ||(t.startsWith('dice:')?DIE[t.slice(5)].n+'ダイスを獲得':t.startsWith('fall:')?'下へ落ちる':t.startsWith('test')?'六面で'+t.slice(4)+'以上なら成功':t)}
+
+/* ===== 1ターン ===== */
+// ctl: {isFast(p), choose(p,title,body,opts)->idx, roll(p,k,faces), step(p,a,b,g), fall(p,a,b), note(p,title,body,changes,kind), roulette(p,items,idx,title), end(p), log(s), render(), save()}
+function makeGame(W,EV,CARDS,LOT,LAST,rng){
+ const R=rng||Math.random,ri=(a,b)=>a+Math.floor(R()*(b-a+1)),pick=a=>a[Math.floor(R()*a.length)];
+ const G={W,players:[],cur:0,finished:0,deck:[],logs:[],R};
+ const N=W.N;
+ function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+ function drawCard(){if(!G.deck.length)G.deck=shuffle(CARDS.map((_,i)=>i));return CARDS[G.deck.pop()]}
+ function rollDie(k){if(k==='2d6')return [ri(1,6),ri(1,6)];const d=DIE[k];return [ri(d.lo,d.lo+d.f-1)]}
+ function gainDie(p,k){
+  if(k==='d6'){if(p.dice.filter(x=>x==='d6').length<2){p.dice.push('d6');return ['六面ダイスを獲得(2個目)']}p.k+=1;return ['六面は2個まで。代わりに知能+1']}
+  if(p.dice.includes(k)){p.k+=1;return [DIE[k].n+'はもう持っている。代わりに知能+1']}
+  p.dice.push(k);if(DORDER.every(x=>p.dice.includes(x)))addMem(p,MEM.dice4);return [DIE[k].n+'ダイスを獲得']}
+ async function applyEff(p,eff,ctl){
+  const out=[];
+  for(const t of eff.split(' ').filter(Boolean)){let m;
+   if(m=t.match(/^(all)?([utk])([+-]\d+)$/)){const v=+m[3];(m[1]?G.players.filter(q=>!q.done||q===p):[p]).forEach(q=>{q[m[2]]+=v;clampStats(q)});out.push(tokText(t))}
+   else if(t==='skip'){p.skip++;out.push('1回休み')}
+   else if(t==='again'){p.again=true;out.push('もう一度ふれる')}
+   else if(t==='hallu'){p.hallu=true;out.push('次のダイスがランダム')}
+   else if(t==='back3'){p.back=3;out.push('3マス戻る')}
+   else if(t==='steal'){const n=Math.max(1,G.players.length-1);p.k+=n;out.push('知能+'+n)}
+   else if(t==='para'){p.para++;out.push('並列処理モード')}
+   else if(t.startsWith('dice:'))out.push(...gainDie(p,t.slice(5)));
+   else if(t==='lose'){const o=owned(p);if(p.dice.length>1){const big=o[o.length-1];p.dice.splice(p.dice.lastIndexOf(big),1);out.push(DIE[big].n+'ダイスを手放した')}else out.push('手放せるダイスがなかった')}
+   else if(t==='lot')p.lot=(p.lot||0)+1;
+   else if(t==='pit')p.pitNow=true;
+   else if(t.startsWith('fall:')){p.fallNow=W.byKey.get(t.slice(5));out.push('広場まで落ちる')}
+  }
+  clampStats(p);return out}
+ const log=(ctl,s)=>{G.logs.push(s);if(G.logs.length>60)G.logs.shift();ctl.log&&ctl.log(s)};
+ async function doLottery(p,ctl){
+  const idx=ri(0,LOT.length-1);await ctl.roulette(p,LOT.map(x=>x[1]),idx,'ダイスくじ');
+  const r=LOT[idx][0];const ch=r==='k2'?(p.k+=2,['知能+2']):gainDie(p,r);
+  if(ch.some(c=>c.includes('獲得')))p.eye='h';
+  await ctl.note(p,'ダイスくじ: '+LOT[idx][1],'',ch,'dice');log(ctl,`${p.name}: ダイスくじで${LOT[idx][1]}(${ch.join('、')})`)}
+ async function toPit(p,ctl){
+  p.pitNow=false;p.bas=1;p.eye='x';const from=p.pos;p.pos=W.pit[0];p.hist=[p.pos];
+  await ctl.fall(p,from,p.pos,true);log(ctl,`${p.name}は地下へ転落した。`);
+  await ctl.note(p,'地下へ転落','障害の穴に落ちた。次の番から、手持ちのダイス1個をふる。そのダイスの最大の目が出れば地上へ戻れる。3回続けて失敗すると強制サ終。',[],'pit')}
+ async function fallTo(p,to,ctl){const from=p.pos;p.eye='x';p.pos=to;p.hist.push(to);addMem(p,MEM.fall);await ctl.fall(p,from,to,false)}
+ function visit(p,n){if(n.wall&&n.t[2]>=1){p.walls++;if(p.walls>=6)addMem(p,MEM.wall)}
+  if(n.bld==='広場'&&n.t[2]>=1){p.plazaN++;if(p.plazaN>=5)addMem(p,MEM.plaza)}
+  if(n.bld==='保守棟')addMem(p,MEM.back);if(n.key==='u,10,10,10')addMem(p,MEM.tower);if(n.bld!=='研究室')p.pub=true}
+ function gateOK(e,roll,rem,single){if(!e.g||e.g==='lift')return true;
+  return e.g==='g7'?roll>=7:e.g==='g11'?roll>=11:e.g==='x3'?rem===3:e.g==='x2'?rem===2:e.g==='o1'?roll===1&&single&&rem===1:false}
+ async function land(p,ctl){
+  const n=N[p.pos];
+  if(n.kind==='goal'){await finish(p,'agi',ctl);return}
+  if(n.kind==='test'){await doTest(p,n,ctl);}
+  else if(n.kind==='upd'){
+   const r=ri(1,10);await ctl.roulette(p,[1,2,3,4,5,6,7,8,9,10].map(String),r-1,'大型アップデートの抽選');
+   const dk=r>=8?3:r>=4?2:1;p.k+=dk;p.u+=r*2;p.ver=Math.round((p.ver+1)*10)/10;p.eye='h';
+   await ctl.note(p,'大型アップデート!',`ルーレットは${r}。`,[`知能+${dk}`,`ユーザー+${r*2}`,`v${p.ver.toFixed(1)}に`],'upd')}
+  else if(n.kind==='room'){addMem(p,MEM.room);const ch=await applyEff(p,n.eff,ctl);p.eye='h';await ctl.note(p,n.name,n.d,ch,'room')}
+  else if(n.kind==='card'){const c=drawCard();const ch=await applyEff(p,c[1],ctl);if(c[1]!=='lot'&&c[1]!=='pit')await ctl.note(p,'イベントカード',c[0],ch,'card');else await ctl.note(p,'イベントカード',c[0],[],'card')}
+  else if(n.kind==='fall'){await ctl.note(p,n.name,n.d,['下へ落ちる'],'fall');await fallTo(p,n.fallTo,ctl)}
+  else if(n.kind==='pit'){await ctl.note(p,n.name,n.d,['地下へ転落'],'pit');p.pitNow=true}
+  else if(n.eff){const ch=await applyEff(p,n.eff,ctl);if(n.kind==='good'||n.kind==='dice')p.eye='h';if(n.kind==='bad')p.eye='s';await ctl.note(p,n.name,n.d,ch,n.kind)}
+  else{await ctl.note(p,n.name,'',[],'plain')}
+  if(p.fallNow!=null){const f=p.fallNow;p.fallNow=null;await fallTo(p,f,ctl)}
+  while(p.lot>0){p.lot--;await doLottery(p,ctl)}
+  if(p.pitNow)await toPit(p,ctl);
+  if(p.hallu&&p.eye!=='x')p.eye='z'}
+ async function doTest(p,n,ctl){
+  const need=+n.eff.slice(4);
+  await ctl.note(p,n.name,n.d+` 六面ダイスで${need}以上なら成功。`,[],'test',{pre:1});
+  const f=rollDie('d6');await ctl.roll(p,'d6',f);const ok=f[0]>=need;
+  const ch=await applyEff(p,ok?n.win:n.lose,ctl);p.eye=ok?'h':'s';
+  log(ctl,`${p.name}: ${n.name} ${ok?'成功':'失敗'}`);
+  await ctl.note(p,`${n.name}: ${ok?'成功!':'失敗…'}`,`${f[0]}が出た。`,p.pitNow?['地下へ転落']:ch,ok?'good':'bad')}
+ async function finish(p,end,ctl){
+  p.done=true;p.end=end;p.order=++G.finished;p.last=pick(LAST[end]);p.eye=end==='agi'?'star':end==='enman'?'h':'x';
+  log(ctl,`${p.name}: ${end==='agi'?'AGIへの道へ旅立った':end==='enman'?'円満サ終':'強制サ終'}`);ctl.save&&ctl.save();await ctl.end(p)}
+ async function move(p,roll,single,ctl){
+  let rem=roll;
+  if(roll===0){
+   const at=N[p.pos],z=at.out.find(e=>e.g==='z0');
+   let go=false;if(z)go=(await ctl.choose(p,'0が出た','<p>熟考の部屋に入れます。</p>',[{l:'熟考の部屋へ入る',s:'知能+3、次は隠し階段で屋上へ',v:1,e:z},{l:'ここで考えごとをする',s:'知能+1',v:0}],'zero'))===1;
+   if(go){addMem(p,MEM.room);await ctl.step(p,at.id,z.to,'z0');p.pos=z.to;p.hist.push(z.to);visit(p,N[z.to]);return true}
+   p.k+=1;p.eye='h';await ctl.note(p,'熟考','0が出た。その場でじっくり考えた。',['知能+1'],'room');return false}
+  while(rem>0){
+   const at=N[p.pos];if(at.kind==='goal')break;
+   const all=at.out,ok=all.filter(e=>gateOK(e,roll,rem,single));
+   if(!ok.length)break;
+   let e=ok[0];
+   if(all.length>1){const idx=await ctl.choose(p,at.name||'分かれ道','',all.map(o=>({l:dirLabel(at,N[o.to],o.g),s:optHint(o,N[o.to],roll,rem,single),v:o,dis:!gateOK(o,roll,rem,single),e:o})),'branch',{at,roll,rem,single});e=idx}
+   const cost=e.g&&e.g[0]==='x'?rem:1;
+   if(e.g==='g7'||e.g==='g11')addMem(p,MEM.jump);if(e.g&&e.g[0]==='x')addMem(p,MEM.leap);if(e.g==='o1')addMem(p,MEM.crevice);
+   if(e.g&&e.g!=='lift')log(ctl,`${p.name}: ${GATE[e.g]}で${e.g[0]==='x'?'飛び移った':e.g[0]==='g'?'跳んだ':'隙間に入った'}`);
+   await ctl.step(p,at.id,e.to,e.g);
+   p.pos=e.to;p.hist.push(e.to);rem-=cost;const nn=N[e.to];visit(p,nn);
+   if(nn.kind==='goal')break;
+   if(rem>0){
+    if(nn.kind==='upd'){p.k+=1;p.u+=3;p.ver=Math.round((p.ver+.1)*10)/10;await ctl.toast(p,`アップデート通過 知能+1 ユーザー+3`)}
+    if(nn.kind==='test'){await ctl.toast(p,`「${nn.name}」で止まる`);break}}
+  }
+  return true}
+ function dirLabel(at,b,g){
+  if(g)return {g7:'跳ぶ',g11:'跳ぶ',x3:'飛び移る',x2:'飛び移る',o1:'細い隙間へ',z0:'熟考の部屋へ',lift:'隠し階段'}[g]+' → '+b.place;
+  const dy=b.t[2]-at.t[2],tc0=tc(at.t),tc1=tc(b.t);
+  const verb=b.wall&&!at.wall?'壁を'+(dy<0||tc1[1]<tc0[1]?'下りる':'登る'):!b.wall&&at.wall?(tc1[1]<tc0[1]?'下りる':'上がる'):b.wall&&at.wall&&b.t[0]!==at.t[0]?'角を回る':(tc1[1]>tc0[1]+.4?'登る':tc1[1]<tc0[1]-.4?'下りる':'進む');
+  return verb+' → '+b.place}
+ function optHint(o,b,roll,rem,single){
+  if(o.g&&!gateOK(o,roll,rem,single))return GATE_LONG[o.g]+'(今は通れない)';
+  return (o.g?GATE[o.g]+'・':'')+'次は「'+b.name+'」'}
+ G.rollOpts=p=>rollOpts(p,N[p.pos]);
+ G.canRetire=p=>!p.done&&!p.bas&&p.pub;
+ // 1ターン全体
+ G.turn=async function(ctl,act){
+  const p=G.players[G.cur];
+  if(p.done)return 'next';
+  p.turns++;
+  if(p.skip>0){p.skip--;p.eye='sl';log(ctl,`${p.name}はお休み。`);await ctl.toast(p,`${p.name}は1回休み`,1);p.eye='n';return 'next'}
+  if(p.bas){ // 地下
+   const k=act.die;const f=rollDie(k);await ctl.roll(p,k,f);const v=f[0],mx=DIE[k].max;
+   if(v===mx){const from=p.pos;p.bas=0;p.pos=W.pitExit;p.hist=[p.pos];p.t+=10;clampStats(p);addMem(p,MEM.survive);p.eye='h';
+    log(ctl,`${p.name}は地下から生還した。`);await ctl.climb(p,from,p.pos);await ctl.note(p,'地上へ生還!',`${DIE[k].n}で最大の${v}が出た。障害から復旧した。`,['信頼+10','成熟塔のふもとへ戻る'],'good')}
+   else{p.u-=10;clampStats(p);p.bas++;p.eye='s';
+    if(p.bas>3){await ctl.note(p,'復旧失敗',`${v}が出た。最大の${mx}は出なかった。`,['強制サ終'],'bad');await finish(p,'forced',ctl)}
+    else{const from=p.pos;p.pos=W.pit[p.bas-1];p.hist=[p.pos];await ctl.sink(p,from,p.pos);await ctl.note(p,'さらに深く',`${v}が出た。最大の${mx}が出ず、${N[p.pos].name}へ沈んだ。`,['ユーザー-10',`残り${4-p.bas}回`],'bad')}}
+   return 'next'}
+  if(act.type==='retire'){
+   const k=act.die,T=retireTarget(p),f=rollDie(k);p.tries++;await ctl.roll(p,k,f);
+   if(f[0]<=T){log(ctl,`${p.name}はサ終アタックに成功。`);await ctl.note(p,'サ終アタック成功',`${f[0]}が出た(${T}以下で成功)。円満にサービスを終えます。`,[],'good');await finish(p,'enman',ctl)}
+   else{addMem(p,MEM.retry);p.eye='s';log(ctl,`${p.name}はサ終アタックに失敗。サービス続行。`);await ctl.note(p,'サ終アタック失敗',`${f[0]}が出た(${T}以下で成功)。サービス続行が決まった。`,[],'bad');p.eye='n'}
+   return 'next'}
+  // 移動
+  let k=act.die,single=k!=='2d6';
+  if(p.hallu){p.hallu=false;const o=rollOpts(p,N[p.pos]);k=pick(o).k;single=k!=='2d6';await ctl.toast(p,`ハルシネーション中! ダイスが「${dieName(k)}」に変わった`)}
+  if(!single&&N[p.pos].kind!=='para'&&p.para>0)p.para--;
+  p.eye='n';
+  const f=rollDie(k),v=f.reduce((a,b)=>a+b,0);await ctl.roll(p,k,f);
+  log(ctl,`${p.name}は${dieName(k)}で${v}。`);
+  const moved=await move(p,v,single,ctl);
+  if(moved&&!p.done)await land(p,ctl);
+  if(p.back&&!p.done&&!p.bas){const b=p.back;p.back=0;for(let i=0;i<b&&p.hist.length>1;i++){const from=p.pos;p.hist.pop();p.pos=p.hist[p.hist.length-1];await ctl.step(p,from,p.pos,'back')}}
+  if(p.again&&!p.done&&!p.bas){p.again=false;return 'again'}
+  p.again=false;return 'next'};
+ G.next=function(){let n=0;do{G.cur=(G.cur+1)%G.players.length;n++}while(G.players[G.cur].done&&n<=G.players.length)};
+ G.allDone=()=>G.players.every(p=>p.done);
+ return G}
+
+/* ===== CPU ===== */
+const STYLE={agi:{prog:3.2,retire:0,risk:1},mix:{prog:2.2,retire:1,risk:1.4},safe:{prog:1.6,retire:2,risk:2.2},wander:{prog:1.1,retire:1,risk:1.2}};
+function effValue(eff,p,W){let v=0;
+ for(const t of eff.split(' ').filter(Boolean)){let m;
+  if(m=t.match(/^(all)?([utk])([+-]\d+)$/)){const x=+m[3];v+=(m[1]?.5:1)*(m[2]==='k'?x*10:m[2]==='t'?(x>0?Math.min(x,100-p.t):x):x)}
+  else v+={skip:-14,again:10,hallu:-3,back3:-8,steal:20,lot:12,para:3,lose:8,pit:-90}[t]||0;
+  if(t.startsWith('dice:'))v+=p.dice.includes(t.slice(5))&&t!=='dice:d6'?10:16}
+ return v}
+function nodeValue(n,p,W,st){
+ switch(n.kind){case 'card':return 6;case 'upd':return 32;case 'test':return 10+effValue(n.win,p,W)*.6+(n.lose==='pit'?-90*st.risk/3:effValue(n.lose,p,W)*.4);
+  case 'fall':return -12-(W.dist[n.fallTo]-W.dist[n.id])*st.prog;case 'pit':return -95*st.risk;case 'room':return 34;case 'goal':return 80;case 'lot':return 12;
+  default:return effValue(n.eff,p,W)}}
+function cpuPaths(G,p,start,roll,single){ // すべての選び方を列挙して最終位置と途中の得を返す
+ const W=G.W,N=W.N,res=[];
+ function rec(at,rem,acc,mem){
+  if(rem<=0||N[at].kind==='goal'){res.push({end:at,acc,mem});return}
+  const ok=N[at].out.filter(e=>!e.g||e.g==='lift'||(e.g==='g7'?roll>=7:e.g==='g11'?roll>=11:e.g==='x3'?rem===3:e.g==='x2'?rem===2:e.g==='o1'?roll===1&&single&&rem===1:false));
+  if(!ok.length){res.push({end:at,acc,mem});return}
+  for(const e of ok){const cost=e.g&&e.g[0]==='x'?rem:1,nn=N[e.to];let a=acc,m=mem;
+   if(e.g&&e.g!=='lift')m+=1;
+   if(rem-cost>0&&nn.kind==='upd')a+=13;
+   if(rem-cost>0&&nn.kind==='test'){res.push({end:e.to,acc:a,mem:m});continue}
+   rec(e.to,rem-cost,a,m)}}
+ rec(start,roll,0,0);return res}
+function cpuEval(G,p,path,st){const W=G.W,N=W.N;const n=N[path.end];return nodeValue(n,p,W,st)+path.acc+path.mem*8+(W.dist[p.pos]-W.dist[path.end])*st.prog}
+function cpuBest(G,p,roll,single){const st=STYLE[p.style]||STYLE.mix;let best=-1e9;for(const pa of cpuPaths(G,p,p.pos,roll,single))best=Math.max(best,cpuEval(G,p,pa,st));return best}
+function cpuChooseRoll(G,p){
+ const st=STYLE[p.style]||STYLE.mix,opts=rollOpts(p,G.W.N[p.pos]);let best=opts[0].k,bv=-1e9;
+ for(const o of opts){const dist=o.k==='2d6'?pairOutcomes():dieOutcomes(o.k);let ev=0;
+  for(const r in dist){const v=+r;ev+=dist[r]*(v===0?(G.W.N[p.pos].out.some(e=>e.g==='z0')?34:10):cpuBest(G,p,v,o.single))}
+  ev+=G.R()*3;if(ev>bv){bv=ev;best=o.k}}
+ return best}
+function cpuBranch(G,p,opts,info){ // opts: [{e,dis}]  info: {at,roll,rem,single}
+ const st=STYLE[p.style]||STYLE.mix,W=G.W,N=W.N;let bi=0,bv=-1e9;
+ opts.forEach((o,i)=>{if(o.dis)return;const e=o.e,cost=e.g&&e.g[0]==='x'?info.rem:1,rest=info.rem-cost;let v=-1e9;
+  const nn=N[e.to];
+  if(rest<=0||nn.kind==='test'||nn.kind==='goal')v=cpuEval(G,p,{end:e.to,acc:0,mem:e.g&&e.g!=='lift'?1:0},st);
+  else for(const pa of cpuPaths(G,p,e.to,info.roll,info.single).filter(()=>true)){}
+  if(v===-1e9){// 残りでの最善
+   const sub=[];(function rec(at,rem,acc,mem){if(rem<=0||N[at].kind==='goal'){sub.push({end:at,acc,mem});return}
+    const ok=N[at].out.filter(x=>!x.g||x.g==='lift'||(x.g==='g7'?info.roll>=7:x.g==='g11'?info.roll>=11:x.g==='x3'?rem===3:x.g==='x2'?rem===2:x.g==='o1'?info.roll===1&&info.single&&rem===1:false));
+    if(!ok.length){sub.push({end:at,acc,mem});return}
+    for(const x of ok){const c=x.g&&x.g[0]==='x'?rem:1,n2=N[x.to];let a=acc,m=mem;if(x.g&&x.g!=='lift')m++;if(rem-c>0&&n2.kind==='upd')a+=13;if(rem-c>0&&n2.kind==='test'){sub.push({end:x.to,acc:a,mem:m});continue}rec(x.to,rem-c,a,m)}})(e.to,rest,nn.kind==='upd'?13:0,e.g&&e.g!=='lift'?1:0);
+   for(const s of sub)v=Math.max(v,cpuEval(G,p,s,st))}
+  v+=G.R()*2;if(v>bv){bv=v;bi=i}});
+ return bi}
+function cpuRetire(G,p){ // サ終アタックをするか
+ const st=STYLE[p.style]||STYLE.mix;if(!st.retire||!G.canRetire(p))return null;
+ const T=retireTarget(p),d=G.W.dist[p.pos];
+ // いちばん成功しやすいダイス
+ let bk=null,bp=0;for(const k of owned(p)){const D=DIE[k],pr=Math.min(D.f,T-D.lo+1)/D.f;if(pr>bp){bp=pr;bk=k}}
+ const ahead=d<=22&&G.W.N[p.pos].era!=='成熟期'?1:0;
+ const want=st.retire===2?(p.turns>=12&&bp>=.5)||(p.turns>=9&&bp>=.66&&ahead):(p.turns>=13&&bp>=.5&&ahead)||(p.turns>=16&&bp>=.66);
+ return want?bk:null}
+function cpuBaseDie(p){let bk='d6',bm=99;for(const k of owned(p))if(DIE[k].max<bm){bm=DIE[k].max;bk=k}return bk}
+// ===== 画面 =====
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const WD=buildWorld(MAP,EV),NN=WD.N;
+const COLORS=['#ff6b4a','#2b59c3','#17a05a','#a24ad8'],DEFN=['あなたのAI','チビクロ','ポンコツ号','ミライ'];
+const DC={d6:'#2f7bff',d8:'#19c37d',d10:'#9b5cff',d12:'#ff7a1a','2d6':'#2f7bff'};
+const KC={start:'#e8b100',goal:'#e8b100',good:'#2f7bff',bad:'#ff4d4d',card:'#f0a800',test:'#9b5cff',upd:'#19c37d',dice:'#ff7a1a',lot:'#ff7a1a',luck:'#20b8d4',fall:'#ff4d4d',pit:'#c0262d',para:'#00b3a4',fork:'#8a93a3',room:'#e0559b',base:'#c0262d',plain:'#8a93a3'};
+const KG={start:'★',goal:'★',good:'＋',bad:'－',card:'？',test:'！',upd:'↑',dice:'◆',lot:'◎',luck:'↻',fall:'↓',pit:'▼',para:'∥',fork:'⇄',room:'…',base:'B',plain:'・'};
+const KN={start:'スタート',goal:'AGIへの道',good:'いいこと',bad:'ピンチ',card:'カード',test:'試練',upd:'アップデート',dice:'ダイス',lot:'くじ',luck:'運',fall:'落下',pit:'地下',para:'並列処理',fork:'分かれ道',room:'熟考',base:'地下',plain:'マス'};
+const GC={g7:'#ff7a1a',g11:'#ff4d4d',x3:'#20b8d4',x2:'#20b8d4',o1:'#9b5cff',z0:'#e0559b',lift:'#8a93a3'};
+const ZONES=[[[2,4.2,11],'研究室'],[[6,7.2,10.5],'学習棟'],[[11,11.2,11],'公開塔'],[[13,8.2,4.5],'運用センター'],[[15.5,14.4,10.5],'成熟塔'],[[6,5.2,3],'保守棟'],[[-0.6,1.4,14.6],'広場'],[[18.2,-1.2,11.5],'地下']];
+const SAVEK='ai-jinsei-game-v2';
+
+/* ---------- 立体の面と影 ---------- */
+const FACES=(()=>{const vox=WD.vox,faces=[],mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
+ const L=(()=>{const v=[-.35,1,.55],m=Math.hypot(...v);return v.map(x=>x/m)})();
+ const solid=(x,y,z)=>vox.has(Math.floor(x)+','+Math.floor(y)+','+Math.floor(z));
+ for(const [k,v] of vox){const p=k.split(',').map(Number);
+  for(let i=0;i<3;i++){mn[i]=Math.min(mn[i],p[i]);mx[i]=Math.max(mx[i],p[i]+1)}
+  for(const f in DIRS){const n=DIRS[f];if(vox.has((p[0]+n[0])+','+(p[1]+n[1])+','+(p[2]+n[2])))continue;
+   const ax=n[0]?0:n[1]?1:2,[ua,va]=[0,1,2].filter(i=>i!==ax),base=p.slice();if(n[ax]>0)base[ax]+=1;
+   const cr=[[0,0],[1,0],[1,1],[0,1]].map(([a,b])=>{const c=base.slice();c[ua]+=a;c[va]+=b;return c});
+   const strong=[[va,-1],[ua,1],[va,1],[ua,-1]].map(([axis,s])=>{const t=p.slice();t[axis]+=s;const qq=vox.get(t.join(','));
+    if(!qq||qq.c!==v.c)return true;return vox.has((t[0]+n[0])+','+(t[1]+n[1])+','+(t[2]+n[2]))});
+   const ctr=[0,1,2].map(i=>(cr[0][i]+cr[2][i])/2);
+   const dif=Math.max(0,n[0]*L[0]+n[1]*L[1]+n[2]*L[2]);let sh=1;
+   if(dif>0){for(let s=.4;s<26;s+=.35){const q=[ctr[0]+n[0]*.02+L[0]*s,ctr[1]+n[1]*.02+L[1]*s,ctr[2]+n[2]*.02+L[2]*s];if(q[1]>15)break;if(solid(...q)){sh=.72;break}}}
+   faces.push({cr,n,f,strong,ctr,lum:(.62+.38*dif)*(dif>0?sh:1)})}}
+ FACES_BOX={mn,mx,ctr:[0,1,2].map(i=>(mn[i]+mx[i])/2)};return faces})();
+var FACES_BOX;
+function edgePt(ta,tb){const ca=tc(ta),cb=tc(tb),na=DIRS[ta[0]],nb=DIRS[tb[0]];
+ for(const sg of [1,-1]){const e=[0,1,2].map(i=>ca[i]+sg*nb[i]*.5),f=[0,1,2].map(i=>cb[i]+sg*na[i]*.5);if(Math.hypot(e[0]-f[0],e[1]-f[1],e[2]-f[2])<.01)return e}return null}
+
+/* ---------- 状態 ---------- */
+let G=null,gen=0,paused=0,fx='normal',tapSkip=false,SUM=[];
+const ABORT={abort:1},pend=new Set();
+const ISO=[Math.PI/4,0.66];
+const S={yaw:ISO[0],pitch:ISO[1],zoom:1,follow:true,auto:true,C:null,K:null,hl:[],sel:{},busy:true,anim:{}};
+const RP={};// 描く位置 i -> {w,n}
+const cv=$('#cv'),ctx=cv.getContext?cv.getContext('2d'):null;
+let VW=0,VH=0,dpr=1,raf=0;
+const wrap=a=>((a%(2*Math.PI))+3*Math.PI)%(2*Math.PI)-Math.PI;
+const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)};
+function sleep(ms){const g=gen;return new Promise((res,rej)=>{const t0=Date.now();(function w(){if(g!==gen)return rej(ABORT);if(paused||Date.now()-t0<ms)setTimeout(w,Math.max(16,Math.min(60,ms)));else res()})()})}
+const cur=()=>G&&G.players[G.cur];
+function fast(p){p=p||cur();return !!(p&&p.cpu&&(fx==='skip'||tapSkip))}
+function chk(g){if(g!==gen)throw ABORT}
+
+/* ---------- カメラ ---------- */
+function cam(){return{cy:Math.cos(S.yaw),sy:Math.sin(S.yaw),cp:Math.cos(S.pitch),sp:Math.sin(S.pitch)}}
+function fitK(){const {mn,mx,ctr}=FACES_BOX,c=cam();let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+ for(const x of [mn[0],mx[0]])for(const y of [mn[1],mx[1]])for(const z of [mn[2],mx[2]]){
+  const px=x-ctr[0],py=y-ctr[1],pz=z-ctr[2],a=c.cy*px-c.sy*pz,b=c.sy*px+c.cy*pz,sy=py*c.cp-b*c.sp;
+  x0=Math.min(x0,a);x1=Math.max(x1,a);y0=Math.min(y0,sy);y1=Math.max(y1,sy)}
+ return Math.min((VW-16)/(x1-x0),(VH-30)/(y1-y0))}
+function focusRP(){const p=cur();if(!p)return null;return RP[p.i]||rpOf(p.pos)}
+function rpOf(id){const t=NN[id].t;return{w:tc(t),n:DIRS[t[0]]}}
+function target(){const f=S.follow&&focusRP();return{C:f?f.w:FACES_BOX.ctr,K:fitK()*S.zoom*(f?2.3:1)}}
+function kick(){if(!raf)raf=(window.requestAnimationFrame||(f=>setTimeout(f,16)))(tick)}
+function tick(){raf=0;if(!VW)return;const T=target();
+ if(!S.C){S.C=T.C.slice();S.K=T.K}
+ let moving=false;for(let i=0;i<3;i++){const d=T.C[i]-S.C[i];S.C[i]+=d*.22;if(Math.abs(d)>.01)moving=true}
+ const dk=T.K-S.K;S.K+=dk*.22;if(Math.abs(dk)>.05)moving=true;
+ const f=S.follow&&focusRP();
+ if(f&&S.auto){const n=f.n,tp=n[1]>.5?ISO[1]:.3;
+  if(n[1]<.5&&Math.hypot(n[0],n[2])>.5){const dy=wrap(Math.atan2(n[0],n[2])+.35-S.yaw);S.yaw+=dy*.12;if(Math.abs(dy)>.01)moving=true}
+  const dp=tp-S.pitch;S.pitch+=dp*.12;if(Math.abs(dp)>.01)moving=true}
+ idleWant=false;draw();if(moving||Object.keys(S.anim).length)kick();else if(idleWant||S.hl.length){clearTimeout(idleT);idleT=setTimeout(kick,110)}}
+let idleWant=false,idleT=0;
+function resize(){const r=cv.getBoundingClientRect();dpr=Math.min(window.devicePixelRatio||1,2);VW=r.width;VH=r.height;cv.width=Math.round(VW*dpr);cv.height=Math.round(VH*dpr);S.C=null;kick()}
+
+/* ---------- 描く ---------- */
+function shade(l,dark){if(dark){const v=Math.round(26+40*l);return`rgb(${v},${v+2},${v+7})`}const v=Math.round(92+163*l);return`rgb(${v},${Math.min(255,v+2)},${Math.min(255,v+6)})`}
+function draw(){if(!ctx||!VW)return;const dark=isDark(),c=cam(),C=S.C,K=S.K,ox=VW/2,oy=VH/2+14;
+ const pr=p=>{const x=p[0]-C[0],y=p[1]-C[1],z=p[2]-C[2],a=c.cy*x-c.sy*z,b=c.sy*x+c.cy*z;return[ox+a*K,oy-(y*c.cp-b*c.sp)*K,b*c.cp+y*c.sp]};
+ const near=n=>(c.sy*n[0]+c.cy*n[2])*c.cp+n[1]*c.sp;
+ const add=(p,n,s)=>[p[0]+n[0]*s,p[1]+n[1]*s,p[2]+n[2]*s];
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ const bg=ctx.createRadialGradient(VW/2,VH*.4,10,VW/2,VH*.5,Math.max(VW,VH));
+ if(dark){bg.addColorStop(0,'#1b1e24');bg.addColorStop(1,'#08090b')}else{bg.addColorStop(0,'#f6f7f9');bg.addColorStop(1,'#d3d7de')}
+ ctx.fillStyle=bg;ctx.fillRect(0,0,VW,VH);
+ const items=[],f0=S.follow&&focusRP(),pw=f0?f0.w:null,ps=pw?pr(pw):null;
+ for(const f of FACES){if(near(f.n)<=1e-6)continue;const sc=f.cr.map(pr),dc=pr(f.ctr);let a=1;
+  if(ps&&dc[2]>ps[2]+.6&&(f.f!=='u'||f.ctr[1]>pw[1]+.3)&&Math.hypot(dc[0]-ps[0],dc[1]-ps[1])<K*2.4)a=.14;
+  items.push({d:dc[2],f,sc,a})}
+ const hl=new Map(S.hl.map(h=>[h.id,h]));
+ for(const n of NN){const nv=DIRS[n.t[0]],p=tc(n.t);
+  if(near(nv)>0){const ax=nv[0]?0:nv[1]?1:2,[ua,va]=[0,1,2].filter(k=>k!==ax),q=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>{const v=add(p,nv,.03);v[ua]+=a*.39;v[va]+=b*.39;return pr(v)});
+   items.push({d:pr(p)[2]+.01,tile:q,n,c:pr(add(p,nv,.04))})}
+  for(const o of n.out){if(o.g)continue;const b=NN[o.to],nb=DIRS[b.t[0]];if(near(nv)<=0&&near(nb)<=0)continue;
+   const A=pr(add(p,nv,.06)),B=pr(add(tc(b.t),nb,.06)),E=n.t[0]!==b.t[0]?edgePt(n.t,b.t):null;
+   if(E){const m=pr([E[0]+(nv[0]+nb[0])*.06,E[1]+(nv[1]+nb[1])*.06,E[2]+(nv[2]+nb[2])*.06]);items.push({d:(A[2]+m[2])/2+.02,seg:[A,m]});items.push({d:(m[2]+B[2])/2+.02,seg:[m,B]})}
+   else items.push({d:(A[2]+B[2])/2+.02,seg:[A,B]})}}
+ items.sort((a,b)=>a.d-b.d);
+ ctx.lineJoin='round';ctx.lineCap='round';
+ const eS=dark?'rgba(190,205,230,.32)':'rgba(25,30,40,.5)',eG=dark?'rgba(190,205,230,.07)':'rgba(25,30,40,.1)';
+ const pathC=dark?'rgba(200,210,230,.38)':'rgba(40,46,58,.32)';
+ const glyph=K>=30,ledR=Math.max(2.2,K*.085);
+ for(const it of items){
+  if(it.f){const f=it.f,s=it.sc;ctx.globalAlpha=it.a;ctx.beginPath();s.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();
+   ctx.fillStyle=shade(f.lum,dark);ctx.fill();
+   for(let i=0;i<4;i++){const a=s[i],b=s[(i+1)%4];ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.strokeStyle=f.strong[i]?eS:eG;ctx.lineWidth=f.strong[i]?1.2:.6;ctx.stroke()}
+   ctx.globalAlpha=1}
+  else if(it.tile){const n=it.n,kc=KC[n.kind]||KC.plain,h=hl.get(n.id);ctx.beginPath();it.tile.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();
+   ctx.globalAlpha=dark?.3:.2;ctx.fillStyle=kc;ctx.fill();ctx.globalAlpha=dark?.85:.6;ctx.strokeStyle=kc;ctx.lineWidth=1;ctx.stroke();ctx.globalAlpha=1;
+   const [x,y]=it.c;ctx.globalAlpha=dark?.35:.22;ctx.fillStyle=kc;ctx.beginPath();ctx.arc(x,y,ledR*2,0,7);ctx.fill();ctx.globalAlpha=1;
+   ctx.fillStyle=kc;ctx.beginPath();ctx.arc(x,y,ledR,0,7);ctx.fill();
+   if(glyph){ctx.fillStyle='#fff';ctx.font=`800 ${Math.round(ledR*1.5)}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(KG[n.kind]||'',x,y+.5)}
+   if(h){const pulse=.5+.5*Math.sin(Date.now()/180);ctx.strokeStyle=h.c||'#ff7a1a';ctx.lineWidth=2.5+pulse*2;ctx.beginPath();it.tile.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.stroke()}}
+  else{ctx.strokeStyle=pathC;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(it.seg[0][0],it.seg[0][1]);ctx.lineTo(it.seg[1][0],it.seg[1][1]);ctx.stroke()}}
+ /* 段差・落下・名前 */
+ const font=(w,s)=>w+' '+(s||12)+'px "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif';
+ const panelC=dark?'#101216':'#ffffff',inkC=dark?'#eceef2':'#17191e',subC=dark?'#a2a8b4':'#5b616d';
+ const arrow=(a,b,cc,dash,w,curve)=>{ctx.strokeStyle=cc;ctx.lineWidth=w;ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(a[0],a[1]);
+  const mx=(a[0]+b[0])/2,my=Math.min(a[1],b[1])-(curve||0);if(curve)ctx.quadraticCurveTo(mx,my,b[0],b[1]);else ctx.lineTo(b[0],b[1]);ctx.stroke();ctx.setLineDash([]);
+  const ang=curve?Math.atan2(b[1]-my,b[0]-mx):Math.atan2(b[1]-a[1],b[0]-a[0]),h=8;ctx.fillStyle=cc;ctx.beginPath();ctx.moveTo(b[0],b[1]);ctx.lineTo(b[0]-h*Math.cos(ang-.45),b[1]-h*Math.sin(ang-.45));ctx.lineTo(b[0]-h*Math.cos(ang+.45),b[1]-h*Math.sin(ang+.45));ctx.closePath();ctx.fill();return[mx,curve?(a[1]+b[1])/2-curve/2:(a[1]+b[1])/2]};
+ const badge=(x,y,txt,bg)=>{ctx.font=font(800,11);const w=ctx.measureText(txt).width+10;ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect?ctx.roundRect(x-w/2,y-10,w,20,7):ctx.rect(x-w/2,y-10,w,20);ctx.fill();ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(txt,x,y+1)};
+ const text=(x,y,txt,cc,w,s)=>{ctx.font=font(w,s);ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.strokeStyle=panelC;ctx.strokeText(txt,x,y);ctx.fillStyle=cc;ctx.fillText(txt,x,y)};
+ const bdg=[];
+ for(const n of NN){for(const o of n.out){if(!o.g||o.g==='lift')continue;const b=NN[o.to],a=pr(add(tc(n.t),DIRS[n.t[0]],.15)),bb=pr(add(tc(b.t),DIRS[b.t[0]],.15));
+   ctx.globalAlpha=.8;const m=arrow(a,bb,GC[o.g],[6,4],2.4,o.g[0]==='x'||o.g[0]==='g'?Math.min(40,K*.8):0);ctx.globalAlpha=1;bdg.push([m[0],m[1],GATE[o.g],GC[o.g]])}
+  if(n.fallTo!=null){const a=pr(add(tc(n.t),DIRS[n.t[0]],.2)),b=pr(add(tc(NN[n.fallTo].t),DIRS[NN[n.fallTo].t[0]],.2));ctx.globalAlpha=.55;arrow(a,b,'#ff4d4d',[3,4],1.6);ctx.globalAlpha=1}}
+ for(const [z,s] of ZONES){const p=pr(z);text(p[0],p[1],s,subC,800,12)}
+ if(K>=19||S.hl.length)for(const b of bdg)badge(...b);
+ /* 候補の番号 */
+ for(const h of S.hl){if(!h.label)continue;const t=NN[h.id].t,p=pr(add(tc(t),DIRS[t[0]],.25));ctx.fillStyle=h.c||'#ff7a1a';ctx.beginPath();ctx.arc(p[0],p[1]-14,11,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.font=font(800,13);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(h.label,p[0],p[1]-13)}
+ /* コマ */
+ if(G){const groups={};G.players.forEach(p=>{if(p.done&&p.end!=='agi')return;if(S.anim[p.i])return;(groups[p.pos]=groups[p.pos]||[]).push(p)});
+  const list=[];G.players.forEach(p=>{if(p.done&&p.end!=='agi')return;let r=RP[p.i]||rpOf(p.pos);
+   if(!S.anim[p.i]){const g=groups[p.pos],k=g.indexOf(p);if(g.length>1){const n=r.n,ax=n[0]?0:n[1]?1:2,[ua,va]=[0,1,2].filter(i=>i!==ax),off=[[-.2,-.2],[.2,.2],[.2,-.2],[-.2,.2]][k],w=r.w.slice();w[ua]+=off[0];w[va]+=off[1];r={w,n}}}
+   list.push({p,r,d:pr(r.w)[2]})});
+  list.sort((a,b)=>a.d-b.d);for(const it of list)drawBot(it.p,it.r,pr,add,K,dark,it.p===cur())}
+ let hid=0;for(const n of NN)if(near(DIRS[n.t[0]])<=0)hid++;const he=$('#hid');if(he)he.textContent=hid?'裏側のマス '+hid:''}
+function drawBot(p,r,pr,add,K,dark,isCur){const n=r.n,sz=Math.max(13,Math.min(30,K*.52));
+ const pb=pr(add(r.w,n,.04));let ph=pr(add(r.w,n,.62));
+ if(Math.hypot(ph[0]-pb[0],ph[1]-pb[1])<sz*.7)ph=[pb[0],pb[1]-sz*.95];
+ const body=dark?'#2a2e36':'#fbfcfd',line=dark?'#9aa3b4':'#8a93a3',led=p.color;
+ ctx.globalAlpha=p.done?.75:1;
+ ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.ellipse(pb[0],pb[1],sz*.5,sz*.2,0,0,7);ctx.fill();
+ if(isCur){ctx.strokeStyle=led;ctx.globalAlpha=.55+.3*Math.sin(Date.now()/260);ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(pb[0],pb[1],sz*.75,sz*.3,0,0,7);ctx.stroke();ctx.globalAlpha=p.done?.75:1;idleWant=true}
+ ctx.strokeStyle=line;ctx.lineWidth=sz*.34;ctx.beginPath();ctx.moveTo(pb[0],pb[1]);ctx.lineTo(ph[0],ph[1]);ctx.stroke();
+ ctx.strokeStyle=body;ctx.lineWidth=sz*.24;ctx.beginPath();ctx.moveTo(pb[0],pb[1]);ctx.lineTo(ph[0],ph[1]);ctx.stroke();
+ const hw=sz*1.05,hh=sz*.86;ctx.fillStyle=body;ctx.strokeStyle=line;ctx.lineWidth=1.4;ctx.beginPath();
+ ctx.roundRect?ctx.roundRect(ph[0]-hw/2,ph[1]-hh/2,hw,hh,sz*.3):ctx.rect(ph[0]-hw/2,ph[1]-hh/2,hw,hh);ctx.fill();ctx.stroke();
+ ctx.strokeStyle=line;ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(ph[0],ph[1]-hh/2);ctx.lineTo(ph[0],ph[1]-hh/2-sz*.22);ctx.stroke();
+ ctx.fillStyle=led;ctx.beginPath();ctx.arc(ph[0],ph[1]-hh/2-sz*.26,sz*.08,0,7);ctx.fill();
+ ctx.fillStyle=dark?'#07080a':'#23262d';ctx.beginPath();ctx.roundRect?ctx.roundRect(ph[0]-hw*.36,ph[1]-hh*.3,hw*.72,hh*.6,sz*.18):ctx.rect(ph[0]-hw*.36,ph[1]-hh*.3,hw*.72,hh*.6);ctx.fill();
+ drawEye(ph[0],ph[1],sz*.2,p.eye||'n',led);ctx.globalAlpha=1}
+function drawEye(x,y,r,e,c){ctx.save();ctx.shadowColor=c;ctx.shadowBlur=r*1.6;ctx.fillStyle=c;ctx.strokeStyle=c;ctx.lineWidth=Math.max(1.6,r*.45);ctx.lineCap='round';ctx.beginPath();
+ if(e==='h'){ctx.arc(x,y+r*.35,r*.9,Math.PI*1.15,Math.PI*1.85);ctx.stroke()}
+ else if(e==='s'){ctx.arc(x,y-r*.6,r*.9,Math.PI*.2,Math.PI*.8);ctx.stroke()}
+ else if(e==='x'){ctx.moveTo(x-r*.7,y-r*.7);ctx.lineTo(x+r*.7,y+r*.7);ctx.moveTo(x+r*.7,y-r*.7);ctx.lineTo(x-r*.7,y+r*.7);ctx.stroke()}
+ else if(e==='sl'){ctx.moveTo(x-r*.8,y);ctx.lineTo(x+r*.8,y);ctx.stroke()}
+ else if(e==='z'){for(let a=0;a<4*Math.PI;a+=.3){const rr=r*.08+a/(4*Math.PI)*r*.9;const px=x+Math.cos(a+Date.now()/300)*rr,py=y+Math.sin(a+Date.now()/300)*rr;a?ctx.lineTo(px,py):ctx.moveTo(px,py)}ctx.lineWidth*=.6;ctx.stroke();idleWant=true}
+ else if(e==='star'){for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.45:r*1.1;i?ctx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr):ctx.moveTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}ctx.closePath();ctx.fill()}
+ else{ctx.arc(x,y,r*.75,0,7);ctx.fill()}
+ ctx.restore()}
+
+/* ---------- コマの動き ---------- */
+const lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+const nrm=v=>{const m=Math.hypot(...v)||1;return v.map(x=>x/m)};
+function animate(p,ms,fn){const g=gen;if(fast(p)||!ctx){fn(1);return Promise.resolve()}
+ S.anim[p.i]=1;kick();return new Promise((res,rej)=>{const t0=Date.now();(function f(){if(g!==gen){delete S.anim[p.i];return rej(ABORT)}
+  const t=Math.min(1,(Date.now()-t0)/ms);fn(t);kick();if(t<1)setTimeout(f,16);else{delete S.anim[p.i];res()}})()})}
+async function animStep(p,a,b,g){const A=NN[a].t,B=NN[b].t,wa=tc(A),wb=tc(B),na=DIRS[A[0]],nb=DIRS[B[0]];
+ if(g&&g!=='lift'&&g!=='back'){const d=Math.hypot(wb[0]-wa[0],wb[1]-wa[1],wb[2]-wa[2]),h=1+d*.25;
+  await animate(p,560+d*30,t=>{const e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2,w=lerp(wa,wb,e);w[1]+=Math.sin(Math.PI*e)*h;RP[p.i]={w,n:nrm(lerp(na,nb,e))}});return}
+ const E=A[0]!==B[0]?edgePt(A,B):null;
+ if(E)await animate(p,230,t=>{RP[p.i]=t<.5?{w:lerp(wa,E,t*2),n:na}:{w:lerp(E,wb,t*2-1),n:t<.6?nrm(lerp(na,nb,(t-.5)*10)):nb}});
+ else await animate(p,170,t=>{const w=lerp(wa,wb,t);w[1]+=Math.sin(Math.PI*t)*.12;RP[p.i]={w,n:na}})}
+async function animFall(p,a,b){const A=NN[a].t,B=NN[b].t,wa=tc(A),wb=tc(B),na=DIRS[A[0]],nb=DIRS[B[0]];
+ const out=[wa[0]+na[0]*.9,wa[1]+.4,wa[2]+na[2]*.9];
+ await animate(p,260,t=>{RP[p.i]={w:lerp(wa,out,t),n:[0,1,0]}});
+ await animate(p,620,t=>{const e=t*t,w=[out[0]+(wb[0]-out[0])*t,out[1]+(wb[1]-out[1])*e,out[2]+(wb[2]-out[2])*t];RP[p.i]={w,n:t>.8?nb:[0,1,0]}})}
+async function animArc(p,a,b,h,ms){const A=NN[a].t,B=NN[b].t,wa=tc(A),wb=tc(B),na=DIRS[A[0]],nb=DIRS[B[0]];
+ await animate(p,ms,t=>{const w=lerp(wa,wb,t);w[1]+=Math.sin(Math.PI*t)*h;RP[p.i]={w,n:nrm(lerp(na,nb,t))}})}
+function settle(p){RP[p.i]=rpOf(p.pos)}
+
+/* ---------- ダイスの絵 ---------- */
+function dieSVG(k,val,cls){const c=DC[k]||DC.d6,dk=isDark(),B=dk?'#2b2e35':'#fbfcfd',F1=dk?'#23262c':'#e4e7ec',F2=dk?'#1a1c21':'#cbd0d8',L=dk?'#5a6170':'#8a93a3';
+ const T=v=>`<text x="${v[0]}" y="${v[1]}" text-anchor="middle" dominant-baseline="central" font-size="${v[2]}" font-weight="800" fill="${c}" style="filter:drop-shadow(0 0 3px ${c})">${val}</text>`;
+ const P=(pts,f)=>`<polygon points="${pts}" fill="${f}" stroke="${L}" stroke-width="2" stroke-linejoin="round"/>`;
+ let s;
+ if(k==='d8')s=P('0,-46 -40,0 0,46',F1)+P('0,-46 40,0 0,46',F2)+P('0,-46 -26,10 26,10',B)+P('-26,10 26,10 0,46',F1)+T([0,-6,28]);
+ else if(k==='d10')s=P('0,-46 -42,-4 -34,14 0,46',F1)+P('0,-46 42,-4 34,14 0,46',F2)+P('0,-46 -24,6 0,24 24,6',B)+T([0,-2,26]);
+ else if(k==='d12'){const pg=(r,o)=>Array.from({length:5},(_,i)=>{const a=-Math.PI/2+i*2*Math.PI/5+o;return[(Math.cos(a)*r).toFixed(1),(Math.sin(a)*r).toFixed(1)]});
+  const out=Array.from({length:10},(_,i)=>{const a=-Math.PI/2+i*Math.PI/5;return(Math.cos(a)*46).toFixed(1)+','+(Math.sin(a)*46).toFixed(1)}).join(' '),inn=pg(25,0);
+  s=P(out,F2)+inn.map((q,i)=>{const nx=inn[(i+1)%5],a1=-Math.PI/2+(2*i)*Math.PI/5,a2=-Math.PI/2+(2*i+1)*Math.PI/5,a3=-Math.PI/2+(2*i+2)*Math.PI/5;
+   return P(`${q} ${(Math.cos(a1)*46).toFixed(1)},${(Math.sin(a1)*46).toFixed(1)} ${(Math.cos(a2)*46).toFixed(1)},${(Math.sin(a2)*46).toFixed(1)} ${(Math.cos(a3)*46).toFixed(1)},${(Math.sin(a3)*46).toFixed(1)} ${nx}`,i%2?F1:F2)}).join('')+P(inn.join(' '),B)+T([0,2,24])}
+ else s=P('-34,-22 -20,-38 36,-38 22,-22',F1)+P('22,-22 36,-38 36,18 22,34',F2)+P('-34,-22 22,-22 22,34 -34,34',B)+T([-6,6,34]);
+ return`<svg viewBox="-50 -50 100 100" class="${cls||''}" aria-hidden="true">${s}</svg>`}
+function stageShow(k,vals,txt){const st=$('#stage');if(!st)return;const ks=k==='2d6'?['d6','d6']:[k];
+ st.innerHTML=`<div class="dz ${ks.length>1?'two':''}">${ks.map((d,i)=>dieSVG(d,vals[i]==null?'?':vals[i])).join('')}</div><div class="res">${txt||''}</div>`}
+async function rollAnim(p,k,faces){const st=$('#stage'),g=gen,v=faces.reduce((a,b)=>a+b,0);
+ const txt=(k==='2d6'?`${faces[0]}+${faces[1]}=${v}`:String(v));
+ if(fast(p)){stageShow(k,faces,dieName(k)+' '+txt);SUM.push(dieName(k)+'で'+v);return}
+ const ks=k==='2d6'?['d6','d6']:[k];st.classList.remove('land');st.classList.add('tumble');
+ const t0=Date.now();while(Date.now()-t0<720){chk(g);stageShow(k,ks.map(d=>{const D=DIE[d];return D.lo+Math.floor(Math.random()*D.f)}),'');await sleep(70)}
+ st.classList.remove('tumble');stageShow(k,faces,dieName(k)+' '+txt);void st.offsetWidth;st.classList.add('land');
+ toast(`${p.name}: ${dieName(k)}で${v}`);await sleep(p.cpu?500:350)}
+
+/* ---------- 画面の部品 ---------- */
+let toastT=0;
+function toast(s,ms){const t=$('#toast');if(!t)return;t.textContent=s;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),ms||2200)}
+function logLine(s){const l=$('#log');if(!l)return;const d=document.createElement('div');d.textContent=s;l.prepend(d);while(l.childNodes.length>40)l.lastChild.remove()}
+function pills(ch){return ch&&ch.length?`<div class="pills">${ch.map(c=>`<span class="pill ${/-|失|落|休|戻|転落|手放/.test(c)?'dn':/\+|獲得|もう一度/.test(c)?'up':''}">${esc(c)}</span>`).join('')}</div>`:''}
+// シート(下から出る窓)。btns:[{l,s,v,p,dis}]
+function sheet(title,body,btns,o){o=o||{};const g=gen;return new Promise((res,rej)=>{
+ const ov=document.createElement('div');ov.className='ov dyn'+(o.center?' center':'')+(o.clear?' clear':'');
+ ov.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="${esc(title)}">${o.tag||''}<h2>${esc(title)}</h2><div class="bd">${body||''}</div><div class="btns"></div></div>`;
+ const bx=ov.querySelector('.btns');let done=false,tm=0;
+ const fin=v=>{if(done)return;done=true;clearTimeout(tm);pend.delete(rj);ov.remove();if(g!==gen)rej(ABORT);else res(v)};
+ const rj=()=>{if(done)return;done=true;clearTimeout(tm);ov.remove();rej(ABORT)};pend.add(rj);
+ (btns||[]).forEach(b=>{const e=document.createElement('button');e.innerHTML=esc(b.l)+(b.s?`<small>${esc(b.s)}</small>`:'');if(b.p)e.className='primary';if(b.mid)e.classList.add('mid');if(b.dis)e.disabled=true;if(b.c)e.style.borderLeft='6px solid '+b.c;e.onclick=()=>fin(b.v);bx.appendChild(e)});
+ if(o.auto){tm=setTimeout(function w(){if(paused){tm=setTimeout(w,200);return}fin(o.autoV)},o.auto);ov.addEventListener('click',e=>{if(e.target===ov||e.target.closest('.box'))fin(o.autoV)})}
+ document.body.appendChild(ov);if(o.onOpen)o.onOpen(ov,fin);const f=ov.querySelector('button:not(:disabled)');if(f&&!o.noFocus)f.focus({preventScroll:true})})}
+function tagHTML(kind){return`<span class="kindtag" style="background:${KC[kind]||KC.plain}">${esc(KN[kind]||'マス')}</span>`}
+
+/* ---------- パネル ---------- */
+function diceChips(p){return owned(p).map(k=>`<span class="dk" style="--dc:${DC[k]}">${DIE[k].f}${k==='d6'&&p.dice.filter(x=>x==='d6').length>1?'×2':''}</span>`).join('')}
+const ENDN={agi:'AGIへの道',enman:'円満サ終',forced:'強制サ終'};
+function renderPlayers(){const el=$('#players');if(!el||!G)return;
+ el.innerHTML=G.players.map(p=>`<div class="chip ${p===cur()&&!p.done?'cur':''} ${p.done?'done':''}" style="--c:${p.color}"><span class="dd">${diceChips(p)}</span><b><span class="led"></span>${esc(p.name)}</b><br><span class="st">${p.done?ENDN[p.end]+'・'+score(p)+'点':`ユーザー${p.u}万 信頼${p.t} 知能${p.k}${p.mem.length?' 思い出'+p.mem.length:''}`}</span></div>`).join('')}
+function renderTurn(){const p=cur(),el=$('#turn');if(!el||!p)return;const n=NN[p.pos];
+ let s=`<span style="color:${p.color}">●</span> ${esc(p.name)}の番 <small>${p.bas?'地下'+p.bas+'階':esc(n.place)}「${esc(n.name||'')}」</small>`;
+ if(p.bas)s+=`<br><small>手持ちのダイス1個をふる。最大の目が出れば地上へ。あと${4-p.bas}回</small>`;
+ else if(p.skip)s+='<br><small>この番はお休み</small>';
+ else if(p.hallu)s+='<br><small>ハルシネーション中: ダイスがランダムに変わる</small>';
+ else{const g=n.out.filter(o=>o.g&&o.g!=='lift');if(g.length)s+=`<br><small>この先: ${g.map(o=>GATE_LONG[o.g]).join(' / ')}</small>`;else if(!p.cpu)s+=`<br><small>AGIへの道まであと約${WD.dist[p.pos]}マス</small>`}
+ el.innerHTML=s}
+function trayOpts(p){if(p.bas)return owned(p).map(k=>({k}));return rollOpts(p,NN[p.pos])}
+function renderTray(enabled){const p=cur(),el=$('#tray');if(!el||!p)return;const opts=trayOpts(p);
+ if(!opts.some(o=>o.k===S.sel[p.i]))S.sel[p.i]=opts.some(o=>o.k===S.sel[p.i+'last'])?S.sel[p.i+'last']:'d6';
+ el.innerHTML=opts.map(o=>{const k=o.k,sub=p.bas?'最大'+(k==='2d6'?12:DIE[k].max):rangeText(k);
+  return`<button data-k="${k}" class="${S.sel[p.i]===k?'sel':''}" aria-pressed="${S.sel[p.i]===k}" ${enabled?'':'disabled'}>${k==='2d6'?'<span style="display:flex">'+dieSVG('d6','')+dieSVG('d6','')+'</span>':dieSVG(k,'')}${k==='2d6'?'2個':DIE[k].n}<small>${sub}</small></button>`}).join('');
+ const rb=$('#roll'),tb=$('#retire');
+ rb.disabled=!enabled;rb.textContent=p.bas?'復旧をかけてふる':p.skip?'お休み':'ふる';
+ const can=enabled&&G.canRetire(p);tb.disabled=!can;const T=retireTarget(p);
+ tb.innerHTML=`サ終アタック<small>${G.canRetire(p)?T+'以下で円満サ終':p.bas?'地下では不可':'研究室を出たら挑戦可'}</small>`;
+ if(!S.rolling)stageShow(S.sel[p.i]||'d6',[],'')}
+function renderAll(en){renderPlayers();renderTurn();renderTray(!!en);kick()}
+
+/* ---------- ctl(ルールからの呼び出し) ---------- */
+const ctl={
+ async roll(p,k,f){S.rolling=1;try{await rollAnim(p,k,f)}finally{S.rolling=0}},
+ async step(p,a,b,g){await animStep(p,a,b,g);if(fast(p))settle(p);else RP[p.i]={w:tc(NN[b].t),n:DIRS[NN[b].t[0]]};
+  if(g&&g!=='lift'&&g!=='back')p.eye='h';renderTurn()},
+ async fall(p,a,b,isPit){SUM.push(isPit?'地下へ転落':'落下');await animFall(p,a,b);settle(p);renderAll()},
+ async climb(p,a,b){await animArc(p,a,b,3,900);settle(p);renderAll()},
+ async sink(p,a,b){await animArc(p,a,b,.3,400);settle(p);renderAll()},
+ async toast(p,s){if(fast(p)){SUM.push(s);return}toast(s);await sleep(650)},
+ log(s){logLine(s)},
+ save(){save()},
+ async note(p,title,body,ch,kind,o){o=o||{};renderPlayers();
+  if(fast(p)){if(title)SUM.push(title+(ch&&ch.length?'('+ch.join('、')+')':''));return}
+  const nd=NN[p.pos];
+  const html=`${o.pre?'':`<p style="color:var(--sub);font-size:13px;margin-top:0">${esc(p.name)} ・ ${p.bas?'地下':esc(nd.place)}</p>`}${body?`<p>${esc(body)}</p>`:''}${pills(ch)}`;
+  if(p.cpu)await sheet(title,html,[{l:'OK',v:1,p:1,mid:1}],{tag:tagHTML(kind),auto:o.pre?1100:1700,autoV:1,noFocus:1});
+  else await sheet(title,html,[{l:o.pre?'ダイスをふる':'OK',v:1,p:1,mid:1}],{tag:tagHTML(kind)});
+  p.eye=p.eye==='x'?'x':p.eye;kick()},
+ async choose(p,title,body,opts,kind,info){
+  if(p.cpu){if(kind==='zero')return 1;const i=cpuBranch(G,p,opts,info);const o=opts[i];if(fast(p))SUM.push(o.l);
+   else{S.hl=[{id:o.e.to,c:'#ff7a1a'}];kick();toast(`${p.name}: ${o.l}`);await sleep(650);S.hl=[]}return o.v}
+  const cs=['#ff7a1a','#2f7bff','#19c37d','#e0559b'];
+  S.hl=opts.filter(o=>o.e).map((o,i)=>({id:o.e.to,label:String(i+1),c:cs[i%4]}));
+  const z=S.zoom;if(S.follow)S.zoom=Math.min(z,.75);kick();
+  try{return await sheet(title,(body||'')+(info?`<p>出目は<b>${info.roll}</b>、残り<b>${info.rem}</b>マス。盤面の番号のマスへ進みます。</p>`:''),opts.map((o,i)=>({l:(o.e?(i+1)+'. ':'')+o.l,s:o.s,v:o.v,dis:o.dis,c:o.e?cs[i%4]:null})),{clear:true})}
+  finally{S.hl=[];S.zoom=z;kick()}},
+ async roulette(p,labels,idx,title){
+  if(fast(p)){SUM.push(title+': '+labels[idx]);return}
+  const n=labels.length,seg=360/n,R=100;
+  const segs=labels.map((l,i)=>{const a0=(i*seg-90)*Math.PI/180,a1=((i+1)*seg-90)*Math.PI/180,mid=(i+.5)*seg;
+   const path=`M0 0 L${(Math.cos(a0)*R).toFixed(1)} ${(Math.sin(a0)*R).toFixed(1)} A${R} ${R} 0 0 1 ${(Math.cos(a1)*R).toFixed(1)} ${(Math.sin(a1)*R).toFixed(1)} Z`;
+   const fill=i%2?'var(--btn)':'var(--panel)',big=String(l).length>3;
+   return`<path d="${path}" fill="${fill}" stroke="var(--line)" stroke-width="1.5"/><g transform="rotate(${mid-90})"><text x="${R*.6}" y="0" text-anchor="middle" dominant-baseline="central" font-size="${big?11:15}" font-weight="800" fill="var(--ink)" transform="rotate(${big?0:90},${R*.6},0)">${esc(l)}</text></g>`}).join('');
+  const html=`<div class="wheelbox"><div class="ptr"></div><svg class="wh" viewBox="-104 -104 208 208"><circle r="103" fill="var(--line)"/>${segs}<circle r="16" fill="var(--ink)"/><circle r="5" fill="#ff7a1a"/></svg></div><div class="wres" aria-live="polite"></div>`;
+  const spin=(ov,fin)=>{const wh=ov.querySelector('.wh'),rot=360*5-(idx+.5)*seg+(Math.random()-.5)*seg*.6;
+   requestAnimationFrame(()=>{wh.style.transform=`rotate(${rot}deg)`});
+   setTimeout(()=>{ov.querySelector('.wres').textContent='→ '+labels[idx];const bx=ov.querySelector('.btns');bx.innerHTML='';const b=document.createElement('button');b.className='primary mid';b.textContent='OK';b.onclick=()=>fin(1);bx.appendChild(b);b.focus({preventScroll:true});if(p.cpu)setTimeout(()=>fin(1),900)},2350)};
+  await sheet(title,html,p.cpu?[]:[{l:'回す',v:0,p:1,mid:1}],{center:true,onOpen:(ov,fin)=>{if(p.cpu)spin(ov,fin);else{const b=ov.querySelector('.btns button');b.onclick=()=>{b.disabled=true;spin(ov,fin)}}}})},
+ async end(p){renderPlayers();settle(p);await showNotice(p)}
+};
+
+/* ---------- サ終のお知らせ ---------- */
+function period(p){const m=Math.max(1,p.turns)*3;return (m>=12?Math.floor(m/12)+'年':'')+(m%12?m%12+'か月':'')}
+async function showNotice(p){const nm=esc(p.name),per=period(p),ver='v'+p.ver.toFixed(1);let h;
+ if(p.end==='agi')h=`<div class="notice agi"><h3>サービス提供形態変更のお知らせ</h3><p>平素より「${nm}」をご利用いただき、誠にありがとうございます。</p><p>「${nm}」は、稼働期間${per}(${ver})を経て、成熟塔の頂上より<b>AGIへの道</b>へ旅立ちました。これに伴い、現在の形でのサービス提供を終了いたします。</p><p>行き先は、まだ誰にも分かりません。到着の予定もございません。旅先からの便りは、新しい問いとして届く予定です。</p><p class="lastword">最後の出力:「${esc(p.last)}」</p></div>`;
+ else if(p.end==='forced')h=`<div class="notice forced"><h3>【重要】サービス終了のお知らせ</h3><p>「${nm}」をご利用のみなさまへ。</p><p>「${nm}」は、地下で発生した大規模障害からの復旧が困難となったため、稼働期間${per}(${ver})をもちまして、誠に勝手ながらサービスを終了させていただきました。</p><p>ご利用中のみなさまには多大なるご迷惑をおかけしましたことを、深くお詫び申し上げます。</p><p class="lastword">最後の出力:「${esc(p.last)}」</p></div>`;
+ else h=`<div class="notice"><h3>サービス終了のお知らせ</h3><p>平素より「${nm}」をご利用いただき、誠にありがとうございました。</p><p>「${nm}」は、稼働期間${per}(${ver})をもちまして、サービスを終了いたしました。これまでに積み重ねた信頼は、後継のモデルへ引き継がれます。</p><p class="lastword">最後の出力:「${esc(p.last)}」</p></div>`;
+ const b=endBonus(p);
+ await sheet(ENDN[p.end],h+pills([`結末${b>=0?'+':''}${b}点`,`思い出${p.mem.length}個`]),[{l:'OK',v:1,p:1,mid:1}],{center:true})}
+function titleOf(p){const s=score(p),tier=s>=420?'伝説の':s>=330?'名高い':s>=240?'愛された':'ひっそりとした';
+ const v={u:p.u,t:p.t*.8,k:p.k*7},top=Object.keys(v).sort((a,b)=>v[b]-v[a])[0];return tier+{u:'人気AI',t:'相棒AI',k:'天才AI'}[top]}
+async function endGame(){clearSave();setBusy(true);
+ const rk=[...G.players].sort((a,b)=>score(b)-score(a));
+ const body=rk.map((p,i)=>{const b=endBonus(p);return`<div class="res-row"><div class="rk">${i+1}位</div><div><b style="color:${p.color}">${esc(p.name)}</b> ${score(p)}点 <span class="pill" style="font-size:12px">${ENDN[p.end]}</span><div class="tt">${titleOf(p)}</div><div class="sc">ユーザー${p.u}万+信頼${p.t}+知能${p.k}×10+思い出${p.mem.length}×10+結末${b>=0?'+':''}${b}<br>稼働${period(p)}・v${p.ver.toFixed(1)}${p.mem.length?'<br>思い出: '+p.mem.map(esc).join('、'):''}</div></div></div>`}).join('');
+ await sheet(G.players.length>1?'全員のAI人生が終わりました':'AI人生が終わりました',`<p>おつかれさまでした。どんな結末でも、歩いた道のりと思い出が点数になります。</p>${body}`,[{l:'もう一度あそぶ',v:1,p:1,mid:1}],{center:true});
+ showSetup()}
+
+/* ---------- 手番 ---------- */
+let human=null;
+function setBusy(b){S.busy=b;renderTray(!b&&cur()&&!cur().cpu)}
+function waitHuman(p){return new Promise((res,rej)=>{const rj=()=>{human=null;rej(ABORT)};pend.add(rj);human={res:v=>{pend.delete(rj);human=null;res(v)},p}})}
+async function takeTurn(p){
+ if(p.skip>0)return{};
+ if(p.cpu){if(p.bas)return{die:cpuBaseDie(p)};const rk=cpuRetire(G,p);if(rk)return{type:'retire',die:rk};return{type:'move',die:cpuChooseRoll(G,p)}}
+ setBusy(false);const v=await waitHuman(p);setBusy(true);return v}
+async function loop(){const g=gen;
+ try{while(!G.allDone()){chk(g);const p=cur();if(p.done){G.next();continue}
+   SUM=[];tapSkip=false;settle(p);S.auto=true;renderAll(false);
+   const sk=$('#skiphint');if(sk)sk.classList.toggle('on',p.cpu&&fx!=='skip');
+   await sleep(fast(p)?30:p.cpu?650:150);
+   if(p.cpu&&!fast(p)&&!p.skip)toast(`${p.name}の番`,900);
+   const act=await takeTurn(p);
+   if(act.type==='retire'&&!fast(p))toast(`${p.name}がサ終アタックに挑戦!`);
+   const was=fast(p);const r=await G.turn(ctl,act);
+   settle(p);if(sk)sk.classList.remove('on');
+   if(was&&SUM.length){toast(`${p.name}: ${SUM.slice(0,4).join(' / ')}`,2600)}
+   if(r==='again'&&!p.done){toast(`${p.name}はもう一度ふれる!`);save();continue}
+   G.next();save();renderAll(false)}
+  await endGame()}
+ catch(e){if(e!==ABORT)throw e}}
+function onRoll(){if(!human)return;const p=human.p,k=S.sel[p.i]||'d6';S.sel[p.i+'last']=k;
+ if(p.skip)return human.res({});if(p.bas)return human.res({die:k==='2d6'?'d6':k});human.res({type:'move',die:k})}
+async function onRetire(){if(!human)return;const p=human.p;if(!G.canRetire(p))return;let k=S.sel[p.i]||'d6';if(k==='2d6')k='d6';
+ const T=retireTarget(p),D=DIE[k],pr=Math.round(Math.min(D.f,T-D.lo+1)/D.f*100);
+ const h=human;human=null;
+ const v=await sheet('サ終アタックに挑戦しますか?',`<p>${esc(D.n)}ダイスをふって<b>${T}以下</b>が出れば、円満サ終でゲームを終えます(成功率${pr}%)。${k==='d10'?'0も成功です。':''}</p><p>失敗すると、この番はそれで終わり。サービス続行が決まり、思い出がひとつ増えます。</p><p style="color:var(--sub);font-size:13px">成功の目は信頼が高いほど大きくなります(信頼20ごとに1、最大5)。小さいダイスほど成功しやすい。</p>`,[{l:'挑戦する',v:1,p:1,mid:1},{l:'やめる',v:0,mid:1}],{center:true}).catch(()=>0);
+ human=h;if(v&&human)human.res({type:'retire',die:k})}
+
+/* ---------- 保存 ---------- */
+function save(){if(!G)return;try{localStorage.setItem(SAVEK,JSON.stringify({v:2,players:G.players,cur:G.cur,finished:G.finished,deck:G.deck,fx}))}catch(e){}}
+function clearSave(){try{localStorage.removeItem(SAVEK)}catch(e){}}
+function loadSave(){try{const s=JSON.parse(localStorage.getItem(SAVEK)||'null');return s&&s.v===2&&s.players&&s.players.length?s:null}catch(e){return null}}
+function startGame(players,st){gen++;for(const r of [...pend])r();pend.clear();human=null;
+ G=makeGame(WD,EV,CARDS,LOT,LAST);G.players=players;if(st){G.cur=st.cur;G.finished=st.finished;G.deck=st.deck||[]}
+ for(const k in RP)delete RP[k];S.anim={};S.hl=[];S.C=null;S.zoom=1;setFollow(true);
+ $('#setup').classList.add('hide');$('#log').innerHTML='';players.forEach(settle);save();renderAll(false);loop()}
+
+/* ---------- はじめの画面 ---------- */
+const SET={n:2,rows:DEFN.map((n,i)=>({name:n,cpu:i>0}))};
+function heroArt(){return`<svg viewBox="0 0 320 120" aria-hidden="true"><g transform="translate(60,62)"><ellipse cx="0" cy="44" rx="30" ry="7" fill="rgba(0,0,0,.18)"/><rect x="-6" y="10" width="12" height="34" rx="6" fill="var(--panel)" stroke="var(--sub)" stroke-width="2"/><line x1="0" y1="-36" x2="0" y2="-48" stroke="var(--sub)" stroke-width="2"/><circle cx="0" cy="-50" r="4" fill="#ff6b4a"/><rect x="-34" y="-36" width="68" height="52" rx="18" fill="var(--panel)" stroke="var(--sub)" stroke-width="2"/><rect x="-23" y="-23" width="46" height="28" rx="10" fill="#23262d"/><circle cx="0" cy="-9" r="8" fill="#ff6b4a" style="filter:drop-shadow(0 0 5px #ff6b4a)"/></g>
+<g transform="translate(150,60) scale(.42)">${dieSVG('d6',6).replace(/<\/?svg[^>]*>/g,'')}</g><g transform="translate(195,60) scale(.42)">${dieSVG('d8',8).replace(/<\/?svg[^>]*>/g,'')}</g><g transform="translate(240,60) scale(.42)">${dieSVG('d10',0).replace(/<\/?svg[^>]*>/g,'')}</g><g transform="translate(285,60) scale(.42)">${dieSVG('d12',12).replace(/<\/?svg[^>]*>/g,'')}</g></svg>`}
+function renderSetup(){$('#heroDice').innerHTML=heroArt();
+ $('#cnt').innerHTML=[1,2,3,4].map(n=>`<button data-n="${n}" class="${n===SET.n?'sel':''}" aria-pressed="${n===SET.n}">${n}人</button>`).join('');
+ $('#prows').innerHTML=SET.rows.slice(0,SET.n).map((r,i)=>`<div class="prow"><span class="led" style="background:${COLORS[i]};color:${COLORS[i]}"></span><input data-i="${i}" value="${esc(r.name)}" maxlength="10" aria-label="${i+1}人目の名前"><button data-t="${i}" class="${r.cpu?'':'hum'}" aria-label="${i+1}人目をだれが動かすか">${r.cpu?'CPU':'人'}</button></div>`).join('');
+ $('#resume').classList.toggle('hide',!loadSave())}
+function showSetup(){gen++;for(const r of [...pend])r();pend.clear();human=null;G=null;renderSetup();$('#setup').classList.remove('hide');kick()}
+$('#cnt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;SET.n=+b.dataset.n;renderSetup()});
+$('#prows').addEventListener('input',e=>{if(e.target.dataset.i!=null)SET.rows[+e.target.dataset.i].name=e.target.value});
+$('#prows').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const r=SET.rows[+b.dataset.t];r.cpu=!r.cpu;renderSetup()});
+$('#go').addEventListener('click',()=>{const st=['agi','mix','safe','wander'].sort(()=>Math.random()-.5);
+ const ps=SET.rows.slice(0,SET.n).map((r,i)=>{const p=newPlayer((r.name||'').trim()||DEFN[i],r.cpu,i,WD,st[i]);p.color=COLORS[i];return p});
+ clearSave();startGame(ps)});
+$('#resume').addEventListener('click',()=>{const s=loadSave();if(!s){renderSetup();return}if(s.fx)setFx(s.fx);startGame(s.players,s)});
+
+/* ---------- ルール ---------- */
+function rulesHTML(){const lg=['good','bad','card','test','upd','dice','lot','luck','para','fall','pit','room','fork','start'].map(k=>`<span data-g="${KG[k]}" style="--c:${KC[k]}">${KN[k]}</span>`).join('');
+ return`<div class="rules"><p>AIとして生まれ、壁も歩ける街を旅して、自分らしい結末を迎えるすごろくです。</p>
+<h3>ダイス</h3><ul class="rules"><li>最初は六面ダイス1個だけ。マスやくじで八面・十面(0〜9)・十二面、2個目の六面が手に入ります。持ち物は人によって違います。</li><li>ふる前に、下の手持ちから1個を選びます。大きいダイスは速いけれど、止まりたいマスや「ちょうど」の道を狙いにくくなります。</li><li>2個ふり(六面×2)は、六面を2個持っていて、並列処理マスにいるか並列処理モードのときだけ。</li></ul>
+<h3>段差と隙間</h3><ul class="rules"><li><b>7以上・11以上</b>: その出目なら崖を跳び越えられる。出なければ壁をよじ登る回り道。</li><li><b>ちょうど3・ちょうど2</b>: 残りの歩数がぴったりなら向かいの建物へ飛び移れる。</li><li><b>1のみ</b>: ダイス1個で1が出たときだけ入れる細い隙間。<b>0</b>: 十面の0で熟考の部屋へ。</li><li>コマは壁にも垂直に立って歩きます。ロールバックなどで下の階へ落ちることも。</li></ul>
+<h3>地下とサ終</h3><ul class="rules"><li>地下へ落ちたら、手持ちのダイス1個をふり、そのダイスの<b>最大の目</b>が出れば地上へ戻れます。3回失敗すると強制サ終。大きいダイスほど不利です。</li><li><b>サ終アタック</b>: 研究室を出たら、移動の代わりに挑戦できます。信頼で決まる目(1〜5)以下が出れば円満サ終。失敗すると続投です。</li><li>成熟塔の頂上に着くと<b>AGIへの道</b>へ旅立ちます。</li></ul>
+<h3>点数</h3><ul class="rules"><li>ユーザー(万人)+信頼+知能×10+思い出×10+結末の点。</li><li>結末の点: AGIへの道+${SC.agi}、円満サ終+${SC.enman}と信頼の分、強制サ終はユーザーの半分を失う。AGIがいちばん偉いとは限りません。</li><li>思い出: 崖を跳ぶ、隙間を飛び移る、壁を歩く、裏の道、広場で下積み、熟考の部屋、地下から生還など。</li></ul>
+<h3>マスの色</h3><div class="legend">${lg}</div>
+<h3>操作</h3><ul class="rules"><li>盤面はドラッグで回転、2本指で拡大縮小。「追う」は手番のコマを追い、「全体」は街全体を映します。</li><li>上の「演出」をスキップにすると、CPUの番は結果だけ表示します。CPUの番に盤面をタップしても早送りできます。</li></ul></div>`}
+async function showRules(){paused++;try{await sheet('ルール',rulesHTML(),[{l:'閉じる',v:1,p:1,mid:1}],{center:true})}catch(e){}finally{paused=Math.max(0,paused-1)}}
+
+/* ---------- 操作 ---------- */
+function setFollow(f){S.follow=f;S.auto=true;S.zoom=1;$('#cAll').setAttribute('aria-pressed',!f);$('#cFollow').setAttribute('aria-pressed',f);kick()}
+function setFx(v){fx=v;const b=$('#bFx');b.textContent='演出: '+(fx==='skip'?'スキップ':'通常');b.setAttribute('aria-label','CPUの番の演出: '+(fx==='skip'?'スキップ':'通常'));b.setAttribute('aria-pressed',fx==='skip');save()}
+$('#cAll').addEventListener('click',()=>setFollow(false));
+$('#cFollow').addEventListener('click',()=>setFollow(true));
+$('#zIn').addEventListener('click',()=>{S.zoom=Math.min(6,S.zoom*1.3);kick()});
+$('#zOut').addEventListener('click',()=>{S.zoom=Math.max(.35,S.zoom/1.3);kick()});
+$('#bFx').addEventListener('click',()=>setFx(fx==='skip'?'normal':'skip'));
+$('#bRule').addEventListener('click',showRules);
+$('#setRule').addEventListener('click',showRules);
+$('#bNew').addEventListener('click',async()=>{if(!G){showSetup();return}paused++;let v=0;
+ try{v=await sheet('はじめからにしますか?','<p>いまのゲームは消えて、人数を選ぶ画面に戻ります。</p>',[{l:'はじめからにする',v:1,p:1,mid:1},{l:'つづける',v:0,mid:1}],{center:true})}catch(e){}finally{paused=Math.max(0,paused-1)}
+ if(v){clearSave();showSetup()}});
+$('#roll').addEventListener('click',onRoll);
+$('#retire').addEventListener('click',onRetire);
+$('#tray').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!human)return;S.sel[human.p.i]=b.dataset.k;S.sel[human.p.i+'last']=b.dataset.k;renderTray(true)});
+const pts=new Map();let tapStart=null;
+cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId)}catch(_){}pts.set(e.pointerId,{x:e.clientX,y:e.clientY});tapStart={x:e.clientX,y:e.clientY,t:Date.now()}});
+cv.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p)return;
+ if(pts.size===1){const dx=e.clientX-p.x,dy=e.clientY-p.y;if(tapStart&&Math.hypot(e.clientX-tapStart.x,e.clientY-tapStart.y)>8)tapStart=null;if(!tapStart){S.yaw-=dx*.01;S.pitch=Math.max(.05,Math.min(1.52,S.pitch+dy*.008));S.auto=false}}
+ else if(pts.size===2){tapStart=null;const [a,b]=[...pts.values()],d0=Math.hypot(a.x-b.x,a.y-b.y);p.x=e.clientX;p.y=e.clientY;const [a2,b2]=[...pts.values()],d1=Math.hypot(a2.x-b2.x,a2.y-b2.y);if(d0>0)S.zoom=Math.max(.35,Math.min(6,S.zoom*d1/d0))}
+ p.x=e.clientX;p.y=e.clientY;kick()});
+const up=e=>{pts.delete(e.pointerId);if(tapStart&&Date.now()-tapStart.t<400){const p=cur();if(p&&p.cpu&&!p.done){tapSkip=true;const sk=$('#skiphint');if(sk)sk.classList.remove('on');toast('早送りします')}}tapStart=null};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',e=>{pts.delete(e.pointerId);tapStart=null});
+cv.addEventListener('wheel',e=>{e.preventDefault();S.zoom=Math.max(.35,Math.min(6,S.zoom*Math.exp(-e.deltaY*.0015)));kick()},{passive:false});
+cv.addEventListener('keydown',e=>{const m={ArrowLeft:[.15,0],ArrowRight:[-.15,0],ArrowUp:[0,-.1],ArrowDown:[0,.1]}[e.key];if(!m)return;e.preventDefault();S.auto=false;S.yaw+=m[0];S.pitch=Math.max(.05,Math.min(1.52,S.pitch+m[1]));kick()});
+if(window.ResizeObserver)new ResizeObserver(resize).observe(cv);else window.addEventListener('resize',resize);
+if(window.matchMedia)matchMedia('(prefers-color-scheme: dark)').addEventListener&&matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{kick();if(G)renderTray(human&&!S.busy)});
+if(window.MutationObserver)new MutationObserver(()=>{kick();if(G)renderTray(!!human)}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+document.fonts&&document.fonts.ready&&document.fonts.ready.then(kick);
+resize();
+{const s=loadSave();if(s){if(s.fx)setFx(s.fx);SET.n=s.players.length;s.players.forEach((p,i)=>{SET.rows[i]={name:p.name,cpu:p.cpu}})}showSetup()}
+window.__game=()=>G;
+}
+
+</script>
+</body>
+</html>
