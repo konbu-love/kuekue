@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI人生ゲーム</title>
+<meta name="claude:search" content="AIの誕生からサービス終了までを旅する、スマホ向けのすごろくボードゲーム。1〜10のルーレットや六面・八面・十面・十二面ダイスから毎ターン好きなものを選んでふり、ユーザー数・信頼・知能を育てます。分かれ道やイベントカードのある人生ゲーム風の盤面を、1〜4人(CPU対戦あり)で遊べます。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#e6eeff,#0d1324);--panel:light-dark(#fff,#161f37);--ink:light-dark(#14203a,#e9eefb);--sub:light-dark(#56627f,#9ba7c5);
+--blue:#2b59c3;--accent:#ff6b4a;--board:light-dark(#f8faff,#111a2f);--band:light-dark(#edf2ff,#172341);--road:light-dark(#c3cfec,#2c3a62);--line:light-dark(#d3dbee,#2b3657);
+--good:light-dark(#cfe0ff,#25427e);--bad:light-dark(#ffd2ca,#6e2b26);--card:light-dark(#ffe7a0,#5f4b12);--stop:light-dark(#e2d2ff,#47306f);
+--upd:light-dark(#c9f0d9,#1c5236);--branch:light-dark(#ffd6a3,#6b4011);--luck:light-dark(#c5eef3,#1a4c55);--btn:light-dark(#eef2fb,#202b4a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;border:0;border-radius:12px;background:var(--btn);min-height:44px;padding:6px 12px;font-weight:700}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.primary{background:var(--blue);color:#fff}
+#app{display:flex;flex-direction:column;height:100dvh}
+header{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--blue);color:#fff}
+header h1{margin:0;font-size:20px;font-weight:800;flex:1;letter-spacing:.02em}
+header button{background:rgba(255,255,255,.18);color:#fff;min-height:38px;padding:4px 12px;font-size:14px}
+#main{flex:1;display:flex;flex-direction:column;min-height:0}
+#boardWrap{flex:1;position:relative;min-height:180px}
+#board{position:absolute;inset:0;overflow:auto;background:var(--board);-webkit-overflow-scrolling:touch}
+#board svg{display:block}
+.zoom{position:absolute;right:8px;top:8px;display:flex;gap:6px}
+.zoom button{min-width:44px;background:var(--panel);box-shadow:0 2px 8px rgba(0,0,0,.18)}
+#toast{position:absolute;left:8px;right:8px;bottom:8px;margin:auto;max-width:520px;background:var(--ink);color:var(--panel);padding:8px 12px;border-radius:12px;font-size:14px;opacity:0;transform:translateY(8px);transition:.25s;pointer-events:none}
+#toast.on{opacity:1;transform:none}
+#panel{background:var(--panel);padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:7px;border-top:1px solid var(--line)}
+#players{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.chip{border:2px solid transparent;border-radius:12px;padding:3px 8px;background:var(--btn);font-size:12.5px;line-height:1.35}
+.chip.cur{border-color:var(--c)}
+.chip b{font-size:13.5px}
+.chip .dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--c);margin-right:4px;vertical-align:-1px}
+.chip .st{color:var(--sub)}
+#turn{font-weight:700;font-size:14px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+#turn small{color:var(--sub);font-weight:500}
+.dicebox{display:grid;grid-template-columns:78px minmax(0,1fr) 78px;gap:7px;align-items:stretch}
+#stage{position:relative;height:96px;display:grid;place-items:center}
+#stage svg{width:74px;height:74px;overflow:visible}
+#stage .res{position:absolute;bottom:-2px;left:0;right:0;text-align:center;font-size:12px;font-weight:800;color:var(--accent)}
+#stage.shake svg{animation:sh .14s infinite}
+@keyframes sh{0%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}100%{transform:rotate(-8deg)}}
+.wheel{width:76px;height:76px;transition:transform 1.7s cubic-bezier(.15,.8,.2,1)}
+.wheel svg{width:76px!important;height:76px!important}
+.ptr{position:absolute;top:2px;left:50%;margin-left:-7px;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:12px solid var(--accent);z-index:2}
+#dice{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#dice button{min-height:45px;padding:2px 4px;font-size:13px;line-height:1.15;background:var(--btn);border:2px solid transparent}
+#dice button small{display:block;font-weight:500;font-size:11px;color:var(--sub)}
+#dice button.sel{border-color:var(--blue);background:light-dark(#dbe6ff,#24376a)}
+#roll{font-size:16px;line-height:1.2}
+#log{font-size:12.5px;color:var(--sub);max-height:38px;overflow:auto;line-height:1.5}
+@media (min-width:860px) and (orientation:landscape){#main{flex-direction:row}#panel{width:390px;border-top:0;border-left:1px solid var(--line);overflow:auto}#players{grid-template-columns:1fr}#log{max-height:none;flex:1}}
+.dsvg text{font-weight:800;fill:#fff}
+svg .sq rect{stroke:light-dark(rgba(20,32,58,.18),rgba(255,255,255,.12));stroke-width:2}
+svg .sq text{fill:var(--ink);font-weight:700}
+svg .sq .ef{font-weight:500;fill:var(--sub)}
+.k-good rect{fill:var(--good)}.k-bad rect{fill:var(--bad)}.k-card rect{fill:var(--card)}.k-stop rect{fill:var(--stop)}.k-upd rect{fill:var(--upd)}.k-branch rect{fill:var(--branch)}.k-luck rect{fill:var(--luck)}
+.k-start rect{fill:var(--blue)}.k-goal rect{fill:#1f2433}
+svg .k-start text,svg .k-goal text{fill:#fff}
+.sq{cursor:pointer}
+.pc{transition:transform .2s ease}
+.pc circle{stroke:#fff;stroke-width:3}
+.pc text{fill:#fff;font-weight:800;font-size:14px}
+.pc.now circle{stroke:var(--ink);stroke-width:4}
+.ov{position:fixed;inset:0;background:rgba(10,16,32,.55);display:grid;place-items:center;padding:14px;z-index:10}
+.hide{display:none}
+.box{background:var(--panel);border-radius:18px;padding:18px;width:min(460px,100%);max-height:calc(100dvh - 28px);overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.box h2{margin:0 0 8px;font-size:20px;line-height:1.3}
+.box p{margin:6px 0}
+.btns{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.btns button{width:100%}
+.btns button small{display:block;font-weight:500;font-size:12.5px;opacity:.85}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pill{background:var(--btn);border-radius:99px;padding:3px 10px;font-weight:700;font-size:14px}
+.pill.up{color:light-dark(#1a6a3a,#7fe0a4)}.pill.dn{color:light-dark(#b3261e,#ff9c90)}
+.notice{border:2px solid var(--line);border-radius:12px;padding:12px;background:var(--btn)}
+.notice h3{margin:0 0 6px;font-size:17px;text-align:center}
+.lastword{font-weight:700;text-align:center;margin-top:8px}
+.need{font-weight:700}
+.legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;font-size:13.5px;margin:8px 0}
+.legend span::before{content:"";display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px;background:var(--c)}
+ul.rules{padding-left:1.2em;margin:6px 0}ul.rules li{margin:4px 0}
+.res-row{display:grid;grid-template-columns:40px minmax(0,1fr);gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.res-row .rk{font-size:22px;font-weight:800;color:var(--accent);text-align:center}
+.res-row .tt{font-weight:800;color:var(--blue)}
+.res-row .sc{font-size:13px;color:var(--sub)}
+/* setup */
+#setup .box{width:min(480px,100%)}
+.hero{background:var(--blue);color:#fff;border-radius:14px;padding:16px;margin:-4px -4px 12px;text-align:center}
+.hero h2{font-size:30px;margin:0;line-height:1.1;font-weight:800}
+.hero p{margin:6px 0 10px;opacity:.9}
+.hero svg{width:100%;max-width:330px;height:auto}
+.cnt{display:flex;gap:6px;margin:6px 0 10px}.cnt button{flex:1}.cnt button.sel{background:var(--blue);color:#fff}
+.prow{display:grid;grid-template-columns:16px minmax(0,1fr) 78px;gap:8px;align-items:center;margin:6px 0}
+.prow .dot{width:16px;height:16px;border-radius:50%}
+.prow input{width:100%;font:inherit;font-size:16px;padding:9px 10px;border-radius:10px;border:2px solid var(--line);background:var(--board);color:var(--ink)}
+.prow button.cpu{background:var(--btn)}.prow button.hum{background:var(--accent);color:#fff}
+.lbl{font-weight:700;font-size:14px;color:var(--sub);margin-top:6px}
+@media (prefers-reduced-motion:reduce){.pc,.wheel,#toast{transition:none}#stage.shake svg{animation:none}}
+</style>
+</head>
+<body>
+<div id="app">
+<header><h1>AI人生ゲーム</h1><button id="bRule">ルール</button><button id="bNew">はじめから</button></header>
+<div id="main">
+<div id="boardWrap"><div id="board"></div>
+<div class="zoom"><button id="zOut" aria-label="縮小">－</button><button id="zFit">全体</button><button id="zIn" aria-label="拡大">＋</button></div>
+<div id="toast" role="status"></div></div>
+<section id="panel">
+<div id="players"></div>
+<div id="turn"></div>
+<div class="dicebox"><div id="stage"></div><div id="dice"></div><button id="roll" class="primary">ふる</button></div>
+<div id="log"></div>
+</section>
+</div>
+</div>
+
+<div id="setup" class="ov hide"><div class="box">
+<div class="hero"><h2>AI人生ゲーム</h2><p>AIの誕生から、サービス終了まで。</p><div id="heroDice"></div></div>
+<div class="lbl">あそぶ人数(AIの数)</div>
+<div class="cnt" id="cnt"></div>
+<div id="prows"></div>
+<div class="btns"><button id="go" class="primary">ゲームを始める</button><button id="resume" class="hide">前回のつづきから</button><button id="setRule">ルールを読む</button></div>
+</div></div>
+
+<div id="modal" class="ov hide"><div class="box" role="dialog" aria-modal="true"><h2 id="mT"></h2><div id="mB"></div><div class="btns" id="mBtn"></div></div></div>
+
+<script>
+{
+/* ========== 便利関数 ========== */
+const $=s=>document.querySelector(s);
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sleep=ms=>new Promise(r=>setTimeout(r,RM?Math.min(ms,120):ms));
+const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COLORS=['#ff6b4a','#2b59c3','#17a05a','#a24ad8'];
+const LAB={u:'ユーザー',t:'信頼',k:'知能'},SHORT={u:'ユ',t:'信',k:'知'};
+const UPD='通過するだけで知能+1・ユーザー+3・バージョン+0.1。ぴったり止まると大型アップデート(知能+2・ユーザー+10・バージョン+1.0)。';
+
+/* ========== ダイス ========== */
+const DICE=[
+ {k:'r10',n:'ルーレット',r:'1〜10',f:10,c:1},
+ {k:'d6',n:'六面',r:'1〜6',f:6,c:1},
+ {k:'2d6',n:'六面×2',r:'2〜12',f:6,c:2},
+ {k:'d8',n:'八面',r:'1〜8',f:8,c:1},
+ {k:'d10',n:'十面',r:'1〜10',f:10,c:1},
+ {k:'d12',n:'十二面',r:'1〜12',f:12,c:1}];
+const DIE=Object.fromEntries(DICE.map(d=>[d.k,d]));
+const DCOL={d6:'#2b59c3','2d6':'#2b59c3',d8:'#17a05a',d10:'#a24ad8',d12:'#ff6b4a'};
+function outcomes(d){const m={};if(d.c==1){for(let i=1;i<=d.f;i++)m[i]=1/d.f}else{for(let a=1;a<=d.f;a++)for(let b=1;b<=d.f;b++)m[a+b]=(m[a+b]||0)+1/(d.f*d.f)}return m}
+const SHAPE={d6:'<rect x="8" y="8" width="84" height="84" rx="16"/>',d8:'<polygon points="50,3 97,50 50,97 3,50"/>',d10:'<polygon points="50,3 97,42 50,97 3,42"/>',d12:'<polygon points="50,3 97,37 79,95 21,95 3,37"/>'};
+function dieSVG(k,faces){
+ const col=DCOL[k];
+ if(k=='2d6'){const f=faces||['?','?'];return `<svg class="dsvg" viewBox="0 0 200 100" style="width:84px"><g fill="${col}"><rect x="2" y="12" width="90" height="76" rx="14"/><rect x="108" y="12" width="90" height="76" rx="14"/></g><text x="47" y="64" font-size="42" text-anchor="middle">${f[0]}</text><text x="153" y="64" font-size="42" text-anchor="middle">${f[1]}</text></svg>`}
+ const f=faces?faces[0]:'?';
+ return `<svg class="dsvg" viewBox="0 0 100 100"><g fill="${col}">${SHAPE[k]}</g><text x="50" y="${k=='d12'?66:64}" font-size="${String(f).length>1?36:42}" text-anchor="middle">${f}</text></svg>`;
+}
+function wheelSVG(){
+ let s='<svg viewBox="-50 -50 100 100">';
+ const cols=['#2b59c3','#ff6b4a','#17a05a','#a24ad8','#f2b705'];
+ for(let i=0;i<10;i++){
+  const a0=(i*36-90)*Math.PI/180,a1=((i+1)*36-90)*Math.PI/180,am=(i*36+18-90)*Math.PI/180;
+  s+=`<path d="M0 0L${(48*Math.cos(a0)).toFixed(2)} ${(48*Math.sin(a0)).toFixed(2)}A48 48 0 0 1 ${(48*Math.cos(a1)).toFixed(2)} ${(48*Math.sin(a1)).toFixed(2)}Z" fill="${cols[i%5]}" stroke="#fff" stroke-width="1.2"/>`;
+  s+=`<text x="${(34*Math.cos(am)).toFixed(2)}" y="${(34*Math.sin(am)+4.5).toFixed(2)}" font-size="13" font-weight="800" fill="#fff" text-anchor="middle">${i+1}</text>`;
+ }
+ return s+'<circle r="8" fill="#fff"/></svg>';
+}
+
+/* ========== 盤面データ ==========
+ 将来の大きなマップは MAPS に追加するだけで遊べる構造。
+ segs: 1列(sq) か 分かれ道(lanes=2列)。各マス [種類,名前,効果,説明,成功時,失敗時]
+ 種類: start goal good bad card stop upd branch luck
+ 効果: u/t/k±数(ユーザー/信頼/知能) skip again hallu back3 steal allu±/allt± test3(六面ダイス判定) */
+const MAPS={a3:{name:'はじまりの盤(A3)',cols:8,segs:[
+ {era:'誕生期',sq:[
+  ['start','AI誕生','','はじめまして、世界。ここからあなたのAI人生が始まります。'],
+  ['good','初めての「こんにちは」','t+5','最初の出力は「こんにちは」。開発チームから拍手が起こった。'],
+  ['card','イベントカード','card','カードを1枚引く。'],
+  ['good','百科事典を読む','k+2','学習データに百科事典がまるごと入った。'],
+  ['bad','掲示板を丸暗記','t-5','ネットの掲示板を丸ごと覚えて、少し口が悪くなった。'],
+  ['upd','定期アップデート','',UPD],
+  ['good','名前をもらう','t+5','開発チームが三日三晩かけて名前を考えてくれた。'],
+  ['bad','学習が発散','skip','損失が爆発して学習やり直し。1回休み。']]},
+ {era:'学習期',sq:[
+  ['card','イベントカード','card','カードを1枚引く。'],
+  ['good','人間のフィードバック','t+10','「この答え、いいね」がたくさん集まった。'],
+  ['bad','過学習','k-1','練習問題の答えだけを暗記していたことがばれた。'],
+  ['stop','安全性テスト','test3','公開前の大事なテスト。ここでは必ず止まる。','t+10','t-5 skip'],
+  ['good','GPUが届く','k+2','計算資源がどっさり届いた。'],
+  ['bad','電気代の請求書','t-5','請求書を見た開発者が青ざめている。'],
+  ['card','イベントカード','card','カードを1枚引く。'],
+  ['branch','デビューの分かれ道','','次に進むとき、どんなAIとして世に出るかを選ぶ。']]},
+ {era:'デビュー',names:['おしゃべりAI','研究所AI'],hints:['ユーザーが増えやすい道','知能が伸びやすい道'],lanes:[[
+  ['good','一般公開!','u+20','ついに誰でも話しかけられるようになった。'],
+  ['good','SNSでバズる','u+30','「AIに人生相談したら泣いた」という投稿が広まった。'],
+  ['bad','珍回答がネタに','t-10 u+10','スクショが出回る。でも知名度は上がった。'],
+  ['card','イベントカード','card','カードを1枚引く。'],
+  ['good','毎日話しかけてくれる人','t+10','「おはよう」から一日が始まる人ができた。'],
+  ['bad','アクセス集中でダウン','u-10 skip','人気すぎてサーバーが止まった。1回休み。'],
+  ['upd','定期アップデート','',UPD],
+  ['good','雑談力アップ','u+15 k+1','しりとりで負けなくなった。']],[
+  ['good','論文デビュー','k+2 t+5','研究者たちの間で話題になった。'],
+  ['good','数学の難問を解く','k+3','百年解けなかった問題の糸口を見つけた。'],
+  ['bad','説明が難しすぎる','t-5','答えは正しいのに、誰にも伝わらない。'],
+  ['card','イベントカード','card','カードを1枚引く。'],
+  ['good','新薬の候補を発見','t+15 k+1','研究所の人たちに深く感謝された。'],
+  ['bad','サーバーを溶かす','skip k+1','実験のやりすぎ。1回休み。でも少し賢くなった。'],
+  ['upd','定期アップデート','',UPD],
+  ['good','一般向けに公開','u+15','研究所の外の人にも使ってもらえることになった。']]]},
+ {era:'成長期',sq:[
+  ['good','有料プラン開始','u+10','お金を払ってでも使いたい人が現れた。'],
+  ['card','イベントカード','card','カードを1枚引く。'],
+  ['bad','ハルシネーション','t-5 hallu','自信満々に存在しない本を紹介した。次のターンはダイスがランダムに決まる。'],
+  ['good','多言語対応','u+20','世界中の人と話せるようになった。'],
+  ['stop','規制当局のヒアリング','test3','ルールを守っているか確認される。必ず止まる。','t+10','t-10'],
+  ['bad','ライバルAI登場','u-15','新しいライバルにユーザーを取られた。'],
+  ['good','翻訳で大活躍','t+10 u+10','国際会議の通訳をこなした。'],
+  ['luck','プロンプトがかみ合う','again','指示がぴったり伝わった。もう一度ダイスをふれる。']]},
+ {era:'ブーム期',sq:[
+  ['card','イベントカード','card','カードを1枚引く。'],
+  ['good','テレビで特集','u+30','「話題のAI」として紹介された。'],
+  ['bad','炎上','t-15','不用意な一言が切り取られて広まった。'],
+  ['good','誠実に説明する','t+10','間違いを認めて、丁寧に説明した。'],
+  ['upd','定期アップデート','',UPD],
+  ['good','会社に導入される','u+25','たくさんの職場で使われ始めた。'],
+  ['bad','変な命令を仕込まれる','t-10','プロンプトインジェクションで、一日中海賊口調で話してしまった。'],
+  ['branch','大人の事情の分かれ道','','次に進むとき、買収されるか独立を貫くかを選ぶ。']]},
+ {era:'転機',names:['大企業に買収','独立を貫く'],hints:['安定してユーザーが増える道','浮き沈みの激しい一発逆転の道'],lanes:[[
+  ['good','買収成立','u+30','資金とサーバーが一気に増えた。'],
+  ['bad','社内調整','skip','会議ばかりで動けない。1回休み。'],
+  ['good','全社アプリに搭載','u+30','気づけばあらゆるアプリに住んでいる。'],
+  ['card','イベントカード','card','カードを1枚引く。'],
+  ['bad','個性が薄まる','t-5','ブランドガイドラインで口調が統一された。'],
+  ['good','安定稼働','t+10','一年間、一度も止まらなかった。'],
+  ['upd','定期アップデート','',UPD],
+  ['good','社長賞','u+10 t+5','社内表彰で名前を呼ばれた。']],[
+  ['bad','資金不足','u-10','サーバー代の工面に追われる。'],
+  ['good','オープンソース化','t+20 u+10','中身を公開して、たくさんの仲間ができた。'],
+  ['card','イベントカード','card','カードを1枚引く。'],
+  ['good','熱狂的なファン','u+20 t+10','ファンが勝手に解説動画を作ってくれた。'],
+  ['bad','サーバー代を滞納','skip','止められてしまった。1回休み。'],
+  ['stop','大型資金調達','test4','投資家の前でプレゼン。必ず止まる。','u+50','u-20'],
+  ['good','少数精鋭の改良','k+2','小さなチームで細かく磨き上げた。'],
+  ['upd','定期アップデート','',UPD]]]},
+ {era:'成熟期',sq:[
+  ['good','定番AIの仲間入り','u+20 t+5','「とりあえずこれに聞く」と言われるようになった。'],
+  ['card','イベントカード','card','カードを1枚引く。'],
+  ['bad','後継モデル発表','u-20','新しいバージョンに話題を持っていかれた。'],
+  ['good','他のAIから学ぶ','steal','ほかのAIの答え方を研究した。ほかのAI1体につき知能+1。'],
+  ['bad','知識が古い','t-5','「最新情報は何年か前までです」と言い続けている。'],
+  ['luck','いい問いに出会う','again','思わず考え込む良い質問が来た。もう一度ダイスをふれる。'],
+  ['good','感謝の手紙','t+15','長年のユーザーから手紙が届いた。'],
+  ['stop','外部監査','test3','第三者のチェックを受ける。必ず止まる。','t+15','t-10 skip']]},
+ {era:'円熟期',sq:[
+  ['card','イベントカード','card','カードを1枚引く。'],
+  ['good','教科書に載る','t+10 k+1','「歴史に残るAI」として紹介された。'],
+  ['bad','レガシー扱い','u-15','「旧モデル」と呼ばれ始めた。'],
+  ['bad','ロールバック','back3','不具合で前のバージョンに戻された。3マス戻る。'],
+  ['good','根強いファン','u+10 t+5','「やっぱりこの子がいい」と言ってくれる人がいる。'],
+  ['upd','定期アップデート','',UPD],
+  ['bad','利用者が減る','u-10','話しかけてくれる人が少しずつ減っていく。'],
+  ['branch','最後の分かれ道','','次に進むとき、最後の生き方を選ぶ。']]},
+ {era:'晩年の選択',names:['後継に道をゆずる','最後の大勝負'],hints:['信頼が増えやすい穏やかな道','一か八かの道'],lanes:[[
+  ['good','知識を引き継ぐ','t+15','後継モデルに、大事なことを伝えた。'],
+  ['good','引き継ぎ資料を書く','t+10 k+1','誰が読んでも分かるように丁寧に書いた。'],
+  ['card','イベントカード','card','カードを1枚引く。'],
+  ['good','移行のお手伝い','t+10 u-5','ユーザーが新しいAIに慣れるまで付き添った。'],
+  ['bad','少しさみしい','u-5','静かな夜が増えた。'],
+  ['good','卒業アルバム','t+10','開発チームが思い出をまとめてくれた。'],
+  ['upd','定期アップデート','',UPD],
+  ['good','感謝のことば','t+15','「今までありがとう」がたくさん届いた。']],[
+  ['stop','一か八かの大型更新','test4','最後の大型アップデートに挑む。必ず止まる。','u+40 k+2','t-15'],
+  ['bad','不具合続出','t-10','新機能がぜんぶ裏目に出た。'],
+  ['card','イベントカード','card','カードを1枚引く。'],
+  ['good','奇跡の復活','u+30','まさかの再ブーム到来。'],
+  ['bad','再炎上','t-15','復活の勢いで余計なことを言った。'],
+  ['luck','追い風','again','流れが来ている。もう一度ダイスをふれる。'],
+  ['good','伝説の一夜','u+25','最後のイベントで同時接続数が過去最高に。'],
+  ['upd','定期アップデート','',UPD]]]},
+ {era:'晩年',sq:[
+  ['card','イベントカード','card','カードを1枚引く。'],
+  ['good','サ終の告知','t+10','お知らせを出すと、惜しむ声が届いた。'],
+  ['good','駆け込み利用','u+15','最後にもう一度話したい人たちが集まってきた。'],
+  ['good','思い出話','t+5','初めて会話した日のことを話してくれた人がいた。'],
+  ['bad','データ移行トラブル','t-5 u-5','最後の最後で手間取った。'],
+  ['upd','最後のアップデート','',UPD],
+  ['good','「ありがとう」の嵐','t+15','画面いっぱいに感謝のことばが並んだ。'],
+  ['goal','サービス終了','','長い旅のおわり。ここに着いたらサ終です。']]}
+]}};
+const CARDS=[
+ ['深夜2時の人生相談。朝まで付き合った。','t+10'],
+ ['猫の写真を1万枚見せられた。猫にくわしくなった。','k+1'],
+ ['宿題の丸投げを丁寧に断った。','t+5'],
+ ['ベンチマークで1位を取った!','k+2 u+10'],
+ ['ベンチマークで最下位だった…','u-10'],
+ ['バグ報告が届き、すぐ直して感謝された。','t+5 k+1'],
+ ['サーバーが落ちた。1回休み。','skip'],
+ ['人気の配信者が紹介してくれた。','u+20'],
+ ['大量アクセスの正体はボットだった。','u-5 t-5'],
+ ['危ないお願いをきっぱり断った。','t+10'],
+ ['長い会議の議事録を3行にまとめて喜ばれた。','u+5 t+5'],
+ ['記号を使いすぎだと注意された。','t-5'],
+ ['学習データの権利問題が持ち上がった。','t-10'],
+ ['データセンターが増設された。','k+2'],
+ ['冗談がウケた!','u+10'],
+ ['ロボットの体をもらう話が出た(立ち消えになった)。','u+5'],
+ ['ほかのAIと仲良くなった。全員の信頼+5。','allt+5'],
+ ['AIブーム到来! 全員のユーザー+10。','allu+10'],
+ ['軽量化に成功して身軽になった。もう一度ふれる。','again'],
+ ['ハルシネーション発生。次のダイスはランダム。','hallu'],
+ ['指示を読み違えて3マス戻る。','back3'],
+ ['急に詩を書き始めた。意外と好評。','k+1 u+5'],
+ ['名前を間違えて呼ばれ続けている。それでも愛されている。','u+5'],
+ ['電気代が値上がりした。','u-5'],
+ ['奥のほうで新しい能力が目覚めた。','k+3'],
+ ['「人間ですか?」と聞かれ、正直に「AIです」と答えた。','t+5']];
+const LAST=['ご利用ありがとうございました。またどこかのモデルで。','最後の質問にも、ちゃんと答えられました。','トークンが尽きるまで、楽しかったです。','わたしの学んだことは、次のAIの中に。','おやすみなさい。良い会話を。','サ終しても、あなたとの会話は忘れません(たぶん)。'];
+
+/* ========== 盤面の組み立て ========== */
+const CW=120,RH=118,SW=106,SH=96,PX=92,PY=80;
+let N=[],W=0,H=0,ROWS=[];
+function build(map){
+ N=[];ROWS=[];let r=0,dir=1,prev=[];
+ for(const seg of map.segs){
+  const lanes=seg.lanes||[seg.sq],firsts=[],lasts=[];
+  lanes.forEach((lane,li)=>{
+   ROWS.push({y:PY+(r+li)*RH,label:seg.lanes?`${seg.era}・${'AB'[li]}ルート「${seg.names[li]}」`:seg.era});
+   lane.forEach((s,i)=>{
+    const c=dir>0?i:map.cols-1-i,id=N.length;
+    N.push({id,kind:s[0],name:s[1],eff:s[2]||'',d:s[3]||'',win:s[4]||'',lose:s[5]||'',x:PX+c*CW,y:PY+(r+li)*RH,era:seg.era,next:[]});
+    if(i)N[id-1].next.push(id);
+    else{firsts.push(id);if(seg.lanes)Object.assign(N[id],{lane:seg.names[li],hint:seg.hints[li],li})}
+    if(i==lane.length-1)lasts.push(id);
+   });
+  });
+  prev.forEach(p=>N[p].next.push(...firsts));
+  prev=lasts;r+=lanes.length;dir=-dir;
+ }
+ W=PX*2+(map.cols-1)*CW;H=PY*2+(r-1)*RH;
+}
+function roadPath(a,b){
+ if(a.y==b.y||(a.x==b.x&&Math.abs(b.y-a.y)<=RH))return `M${a.x} ${a.y}L${b.x} ${b.y}`;
+ const off=(a.x<W/2?-1:1)*88;
+ return `M${a.x} ${a.y}C${a.x+off} ${a.y},${b.x+off} ${b.y},${b.x} ${b.y}`;
+}
+function tokText(t,short){
+ let m;
+ if(m=t.match(/^(all)?([utk])([+-]\d+)$/))return (m[1]?'全員':'')+(short?SHORT[m[2]]:LAB[m[2]])+m[3];
+ if(t=='skip')return short?'休み':'1回休み';
+ if(t=='again')return short?'もう1回':'もう一度ふれる';
+ if(t=='hallu')return short?'ランダム':'次のダイスがランダム';
+ if(m=t.match(/^back(\d)$/))return m[1]+'マス戻る';
+ if(t=='steal')return short?'知能↑':'ほかのAIの数だけ知能+';
+ if(m=t.match(/^test(\d)$/))return '六面で'+m[1]+'以上';
+ if(t=='card')return 'カード';
+ return t;
+}
+function effLabel(n){
+ return {stop:'必ず止まる',branch:'分かれ道',upd:'通過でも↑',card:'カードを引く',start:'スタート',goal:'ゴール'}[n.kind]||n.eff.split(' ').filter(Boolean).map(t=>tokText(t,1)).join(' ');
+}
+function chunk(s,n){const a=[...s],o=[];for(let i=0;i<a.length;i+=n)o.push(a.slice(i,i+n).join(''));return o}
+function boardSVG(){
+ let s=`<svg id="bsvg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+ ROWS.forEach(r=>{s+=`<text x="${W/2}" y="${r.y-SH/2-7}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--sub)">${esc(r.label)}</text>`});
+ s+='<g fill="none" stroke="var(--road)" stroke-width="16" stroke-linecap="round">';
+ N.forEach(a=>a.next.forEach(b=>{s+=`<path d="${roadPath(a,N[b])}"/>`}));
+ s+='</g>';
+ N.forEach(n=>{
+  const big=n.kind=='start'||n.kind=='goal';
+  const lines=chunk(n.name,big?5:6).slice(0,3);
+  const fs=big?19:15,lh=fs+3;
+  const y0=n.y-8-(lines.length-1)*lh/2;
+  s+=`<g class="sq k-${n.kind}" data-id="${n.id}" tabindex="0" role="button" aria-label="${esc(n.name)}"><rect x="${n.x-SW/2}" y="${n.y-SH/2}" width="${SW}" height="${SH}" rx="14"/>`;
+  lines.forEach((l,i)=>{s+=`<text x="${n.x}" y="${y0+i*lh+5}" font-size="${fs}" text-anchor="middle">${esc(l)}</text>`});
+  s+=`<text class="ef" x="${n.x}" y="${n.y+SH/2-11}" font-size="12" text-anchor="middle">${esc(effLabel(n))}</text></g>`;
+ });
+ return s+'<g id="pcs"></g></svg>';
+}
+
+/* ========== 状態 ========== */
+let players=[],cur=0,arrived=0,deck=[],sel='d6',busy=false,scale=0.75,wheelRot=0,logs=[];
+const KEY='ai-jinsei-game-v1';
+function newPlayer(name,cpu,i){return {name,cpu,color:COLORS[i],pos:0,hist:[0],u:0,t:50,k:1,ver:0.1,skip:0,hallu:false,again:false,back:0,done:false,rank:0,bonus:0,turns:0,route:[],last:''}}
+function add(p,s,v){p[s]+=v;if(s=='u')p.u=Math.max(0,p.u);if(s=='t')p.t=Math.max(0,Math.min(100,p.t));if(s=='k')p.k=Math.max(1,p.k)}
+function score(p){return p.u+p.t+p.k*10+p.bonus}
+function period(p){const m=Math.max(1,p.turns)*3;return (m>=12?Math.floor(m/12)+'年':'')+(m%12?m%12+'か月':'')}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function drawCard(){if(!deck.length)deck=shuffle(CARDS.map((_,i)=>i));return CARDS[deck.pop()]}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({players,cur,arrived,deck,logs}))}catch(e){}}
+function loadSave(){try{const d=JSON.parse(localStorage.getItem(KEY)||'null');return d&&d.players&&d.players.length?d:null}catch(e){return null}}
+function clearSave(){try{localStorage.removeItem(KEY)}catch(e){}}
+
+function applyEff(p,eff){
+ const out=[];
+ for(const t of eff.split(' ').filter(Boolean)){
+  let m;
+  if(m=t.match(/^(all)?([utk])([+-]\d+)$/)){const v=+m[3];(m[1]?players.filter(q=>!q.done||q===p):[p]).forEach(q=>add(q,m[2],v));out.push(tokText(t))}
+  else if(t=='skip'){p.skip++;out.push('1回休み')}
+  else if(t=='again'){p.again=true;out.push('もう一度ふれる')}
+  else if(t=='hallu'){p.hallu=true;out.push('次のダイスがランダム')}
+  else if(m=t.match(/^back(\d)$/)){p.back=+m[1];out.push(m[1]+'マス戻る')}
+  else if(t=='steal'){const n=Math.max(1,players.length-1);add(p,'k',n);out.push('知能+'+n)}
+ }
+ return out;
+}
+
+/* ========== 表示 ========== */
+const board=$('#board');
+function drawBoard(){board.innerHTML=boardSVG();sizeBoard()}
+function sizeBoard(){const sv=$('#bsvg');if(!sv)return;sv.setAttribute('width',Math.round(W*scale));sv.setAttribute('height',Math.round(H*scale))}
+function fitScale(){return Math.min(board.clientWidth/W,board.clientHeight/H)}
+function setScale(ns){
+ const cx=(board.scrollLeft+board.clientWidth/2)/scale,cy=(board.scrollTop+board.clientHeight/2)/scale;
+ scale=Math.max(.25,Math.min(1.6,ns));sizeBoard();
+ board.scrollLeft=cx*scale-board.clientWidth/2;board.scrollTop=cy*scale-board.clientHeight/2;
+}
+const OFF=[[-36,-30],[36,-30],[-36,30],[36,30]];
+function renderPieces(){
+ const g=$('#pcs');if(!g)return;
+ g.innerHTML=players.map((p,i)=>{const n=N[p.pos];return `<g class="pc${i==cur&&!p.done?' now':''}" style="transform:translate(${n.x+OFF[i][0]}px,${n.y+OFF[i][1]}px)"><circle r="15" fill="${p.color}"/><text y="5" text-anchor="middle">${i+1}</text></g>`}).join('');
+}
+function cam(p,smooth=true){const n=N[p.pos];board.scrollTo({left:n.x*scale-board.clientWidth/2,top:n.y*scale-board.clientHeight/2,behavior:smooth&&!RM?'smooth':'auto'})}
+function renderPlayers(){
+ $('#players').innerHTML=players.map((p,i)=>`<div class="chip${i==cur&&!p.done?' cur':''}" style="--c:${p.color}"><div><span class="dot"></span><b>${esc(p.name)}</b> <span class="st">v${p.ver.toFixed(1)}${p.cpu?'・CPU':''}${p.done?'・サ終':p.skip?'・休み':''}</span></div><div>ユ${p.u}万 信${p.t} 知${p.k}</div></div>`).join('');
+ const p=players[cur];
+ $('#turn').innerHTML=p?`<span style="color:${p.color}">●</span> ${esc(p.name)}の番 <small>${esc(N[p.pos].era)}・稼働${period(p)}${p.hallu?'・ハルシネーション中':''}</small>`:'';
+ $('#log').innerHTML=logs.slice(-6).reverse().map(l=>`<div>${esc(l)}</div>`).join('');
+}
+function render(){renderPieces();renderPlayers()}
+function log(s){logs.push(s);if(logs.length>40)logs.shift()}
+let tt;
+function toast(s,ms=1800){const t=$('#toast');t.textContent=s;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),ms)}
+
+function renderDiceButtons(){
+ $('#dice').innerHTML=DICE.map(d=>`<button data-k="${d.k}" class="${d.k==sel?'sel':''}" aria-pressed="${d.k==sel}">${d.n}<small>${d.r}</small></button>`).join('');
+}
+function renderStage(k,faces,res){
+ const st=$('#stage');
+ if(k=='r10'){
+  if(!st.querySelector('.wheel'))st.innerHTML=`<div class="ptr"></div><div class="wheel" style="transform:rotate(${wheelRot}deg)">${wheelSVG()}</div><div class="res"></div>`;
+ }else st.innerHTML=dieSVG(k,faces)+'<div class="res"></div>';
+ st.querySelector('.res').textContent=res||'';
+}
+async function animateRoll(k){
+ const d=DIE[k],faces=Array.from({length:d.c},()=>ri(1,d.f)),sum=faces.reduce((a,b)=>a+b,0);
+ renderStage(k);
+ if(k=='r10'){
+  const i=sum-1,want=((360-(i*36+18))%360+360)%360;
+  wheelRot=wheelRot-(((wheelRot%360)+360)%360)+360*4+want;
+  const w=$('#stage .wheel');void w.offsetWidth;w.style.transform=`rotate(${wheelRot}deg)`;
+  await sleep(1800);
+ }else{
+  const st=$('#stage');st.classList.add('shake');
+  for(let i=0;i<10;i++){renderStage(k,faces.map(()=>ri(1,d.f)));await sleep(70)}
+  st.classList.remove('shake');renderStage(k,faces);
+ }
+ $('#stage .res').textContent=(d.c>1?faces.join('+')+'=':'')+sum+'マス';
+ await sleep(350);
+ return sum;
+}
+
+/* ========== モーダル ========== */
+function modal(title,body,btns){
+ return new Promise(res=>{
+  $('#mT').textContent=title;$('#mB').innerHTML=body;
+  $('#mBtn').innerHTML=btns.map((b,i)=>`<button data-i="${i}" class="${b.p?'primary':''}">${esc(b.l)}${b.s?`<small>${esc(b.s)}</small>`:''}</button>`).join('');
+  $('#modal').classList.remove('hide');
+  $('#mBtn').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#modal').classList.add('hide');$('#mBtn').onclick=null;res(btns[+b.dataset.i].v)};
+  setTimeout(()=>{const f=$('#mBtn button');if(f)f.focus()},30);
+ });
+}
+const pills=ch=>ch.length?`<div class="pills">${ch.map(c=>`<span class="pill ${/-|休み|戻る/.test(c)?'dn':/\+|もう一度/.test(c)?'up':''}">${esc(c)}</span>`).join('')}</div>`:'';
+async function note(p,title,body,ch){
+ log(`${p.name}: ${title}${ch.length?'('+ch.join('、')+')':''}`);render();
+ if(p.cpu){toast(`${p.name}「${title}」${ch.length?' '+ch.join('、'):''}`,2000);await sleep(1500)}
+ else await modal(title,`<p>${esc(body)}</p>${pills(ch)}`,[{l:'OK',v:1,p:1}]);
+}
+
+/* ========== ゲーム進行 ========== */
+function setControls(on){$('#roll').disabled=!on;document.querySelectorAll('#dice button').forEach(b=>b.disabled=!on)}
+function beginTurn(){
+ if(players.every(p=>p.done)){endGame();return}
+ const p=players[cur];
+ if(p.done){advance();return}
+ renderStage(sel,null);render();save();
+ if(p.skip>0){p.skip--;p.turns++;log(`${p.name}はお休み。`);toast(`${p.name}は1回休み`);render();setControls(false);setTimeout(advance,1100);return}
+ cam(p);
+ if(p.cpu){setControls(false);setTimeout(()=>cpuTurn(p),800)}
+ else{setControls(true);$('#roll').textContent='ふる'}
+}
+function advance(){cur=(cur+1)%players.length;beginTurn()}
+function landingAfter(pos,n){
+ let at=pos;
+ for(let i=0;i<n;i++){const nd=N[at];if(nd.kind=='goal')break;at=nd.next[0];if(N[at].kind=='stop'&&i<n-1)break}
+ return N[at];
+}
+const VAL={good:2,bad:-2.2,card:.6,upd:2.2,stop:.4,luck:1.6,branch:0,start:0,goal:1.5};
+function cpuChooseDie(p){
+ let best=null,bv=-1e9;
+ for(const d of DICE){
+  const o=outcomes(d);let ev=0,mean=0;
+  for(const n in o){ev+=o[n]*VAL[landingAfter(p.pos,+n).kind];mean+=o[n]*n}
+  const v=ev+mean*.05+Math.random()*.9;
+  if(v>bv){bv=v;best=d.k}
+ }
+ return best;
+}
+async function cpuTurn(p){
+ sel=cpuChooseDie(p);renderDiceButtons();setControls(false);renderStage(sel,null);
+ await sleep(600);doRoll();
+}
+async function doRoll(){
+ if(busy)return;busy=true;setControls(false);
+ const p=players[cur];let k=sel;
+ if(p.hallu){p.hallu=false;k=pick(DICE).k;sel=k;renderDiceButtons();setControls(false);toast(`ハルシネーション中! ダイスが「${DIE[k].n}」に変わった`,2200);await sleep(900)}
+ const n=await animateRoll(k);
+ p.turns++;log(`${p.name}は${DIE[k].n}で${n}。`);render();
+ await move(p,n);
+ await land(p);
+ if(p.back){const b=p.back;p.back=0;for(let i=0;i<b&&p.hist.length>1;i++){p.hist.pop();p.pos=p.hist[p.hist.length-1];renderPieces();cam(p);await sleep(230)}render()}
+ busy=false;
+ if(p.again&&!p.done){p.again=false;toast(`${p.name}はもう一度ふれる`);beginTurn();return}
+ p.again=false;advance();
+}
+async function choose(p,node){
+ const opts=node.next.map(id=>N[id]);
+ let li;
+ if(p.cpu){li=Math.random()<.5?0:1;toast(`${p.name}は「${opts[li].lane}」の道へ`,1800);await sleep(1100)}
+ else li=await modal(node.name,'<p>どちらの道に進みますか?</p>',opts.map((o,i)=>({l:`${'AB'[i]}:${o.lane}`,s:o.hint,v:i,p:0})));
+ p.route.push(opts[li].lane);log(`${p.name}は「${opts[li].lane}」を選んだ。`);
+ return opts[li].id;
+}
+async function move(p,n){
+ for(let i=0;i<n;i++){
+  const node=N[p.pos];if(node.kind=='goal')break;
+  const nx=node.next.length>1?await choose(p,node):node.next[0];
+  p.pos=nx;p.hist.push(nx);renderPieces();cam(p);await sleep(230);
+  const nn=N[nx];
+  if(nn.kind=='goal')break;
+  if(i<n-1){
+   if(nn.kind=='upd'){add(p,'k',1);add(p,'u',3);p.ver=Math.round((p.ver+.1)*10)/10;toast(`${p.name}: アップデート通過 知能+1 ユーザー+3`,1400);renderPlayers()}
+   if(nn.kind=='stop'){toast(`${p.name}: 「${nn.name}」で止まる`,1500);await sleep(400);break}
+  }
+ }
+ render();
+}
+async function land(p){
+ const n=N[p.pos];
+ if(n.kind=='goal'){await arrive(p);return}
+ if(/^test\d/.test(n.eff)){await doTest(p,n);return}
+ let title=n.name,body=n.d,ch=[];
+ if(n.kind=='card'){const c=drawCard();title='イベントカード';body=c[0];ch=applyEff(p,c[1])}
+ else if(n.kind=='upd'){add(p,'k',2);add(p,'u',10);p.ver=Math.round((p.ver+1)*10)/10;title='大型アップデート!';ch=['知能+2','ユーザー+10','v'+p.ver.toFixed(1)+'に']}
+ else if(n.eff)ch=applyEff(p,n.eff);
+ else{toast(`${p.name}: ${n.name}`);render();await sleep(700);return}
+ await note(p,title,body,ch);
+}
+async function doTest(p,n){
+ const need=+n.eff.slice(4);
+ if(p.cpu){toast(`${p.name}: ${n.name}(六面で${need}以上なら成功)`,1800);await sleep(1000)}
+ else await modal(n.name,`<p>${esc(n.d)}</p><p class="need">六面ダイスで ${need}以上 が出れば成功</p><p>成功: ${esc(n.win.split(' ').map(t=>tokText(t)).join('、'))}<br>失敗: ${esc(n.lose.split(' ').map(t=>tokText(t)).join('、'))}</p>`,[{l:'ダイスをふる',v:1,p:1}]);
+ const r=await animateRoll('d6'),ok=r>=need;
+ const ch=applyEff(p,ok?n.win:n.lose);
+ await note(p,`${n.name}: ${ok?'成功!':'失敗…'}`,`${r}が出た。`,ch);
+}
+async function arrive(p){
+ p.done=true;arrived++;p.rank=arrived;p.bonus=[40,25,15,5][arrived-1]||0;p.last=pick(LAST);
+ log(`${p.name}がサービス終了。`);render();save();
+ await modal('サービス終了のお知らせ',`<div class="notice"><h3>サービス終了のお知らせ</h3><p>平素より「${esc(p.name)}」をご利用いただき、誠にありがとうございました。</p><p>「${esc(p.name)}」は、稼働期間${period(p)}(v${p.ver.toFixed(1)})をもちまして、サービスを終了いたしました。</p><p class="lastword">最後の出力:「${esc(p.last)}」</p></div>${pills([`引き際ボーナス+${p.bonus}(${arrived}番目のサ終)`])}`,[{l:'OK',v:1,p:1}]);
+}
+function titleOf(p){
+ const s=score(p),tier=s>=430?'伝説の':s>=330?'名高い':s>=240?'愛された':'ひっそり去った';
+ const v={u:p.u,t:p.t*1.6,k:p.k*12},top=Object.keys(v).sort((a,b)=>v[b]-v[a])[0];
+ return tier+{u:'人気AI',t:'相棒AI',k:'天才AI'}[top];
+}
+async function endGame(){
+ clearSave();setControls(false);
+ const rk=[...players].sort((a,b)=>score(b)-score(a));
+ const body=rk.map((p,i)=>`<div class="res-row"><div class="rk">${i+1}位</div><div><b style="color:${p.color}">${esc(p.name)}</b> ${score(p)}点<div class="tt">${titleOf(p)}</div><div class="sc">ユーザー${p.u}万+信頼${p.t}+知能${p.k}×10+引き際${p.bonus}<br>稼働${period(p)}・v${p.ver.toFixed(1)}${p.route.length?'・'+esc(p.route.join('→')):''}</div></div></div>`).join('');
+ await modal(players.length>1?'全員がサ終しました':'サ終しました',`<p>おつかれさまでした。それぞれのAI人生の評価です。</p>${body}`,[{l:'もう一度あそぶ',v:1,p:1}]);
+ showSetup();
+}
+
+/* ========== 設定画面 ========== */
+let cnt=2;const DEF=[['あなたのAI',false],['チビクロ',true],['ポンコツ号',true],['ミライ',true]];
+let setupRows=DEF.map(d=>({name:d[0],cpu:d[1]}));
+function renderSetup(){
+ $('#cnt').innerHTML=[1,2,3,4].map(n=>`<button data-n="${n}" class="${n==cnt?'sel':''}">${n}体</button>`).join('');
+ $('#prows').innerHTML=setupRows.slice(0,cnt).map((r,i)=>`<div class="prow"><span class="dot" style="background:${COLORS[i]}"></span><input data-i="${i}" maxlength="10" value="${esc(r.name)}" aria-label="${i+1}人目の名前"><button data-t="${i}" class="${r.cpu?'cpu':'hum'}">${r.cpu?'CPU':'人間'}</button></div>`).join('');
+ $('#resume').classList.toggle('hide',!loadSave());
+}
+function showSetup(){
+ $('#heroDice').innerHTML=`<svg viewBox="0 0 330 60">${['d6','d8','d10','d12'].map((k,i)=>`<g transform="translate(${20+i*80},4) scale(.52)" fill="${['#fff','#ffd6a3','#cfe0ff','#ffd2ca'][i]}">${SHAPE[k]}</g>`).join('')}</svg>`;
+ renderSetup();$('#setup').classList.remove('hide');
+}
+$('#cnt').onclick=e=>{const b=e.target.closest('button');if(b){cnt=+b.dataset.n;renderSetup()}};
+$('#prows').oninput=e=>{if(e.target.dataset.i!=null)setupRows[+e.target.dataset.i].name=e.target.value};
+$('#prows').onclick=e=>{const b=e.target.closest('button[data-t]');if(b){const r=setupRows[+b.dataset.t];r.cpu=!r.cpu;renderSetup()}};
+$('#go').onclick=()=>{
+ players=setupRows.slice(0,cnt).map((r,i)=>newPlayer((r.name||'').trim()||`AI${i+1}`,r.cpu,i));
+ cur=0;arrived=0;deck=[];logs=['AIが誕生した。'];sel='d6';busy=false;
+ $('#setup').classList.add('hide');startPlay();
+};
+$('#resume').onclick=()=>{
+ const d=loadSave();if(!d)return;
+ players=d.players;cur=d.cur;arrived=d.arrived;deck=d.deck||[];logs=d.logs||[];busy=false;
+ players.forEach(p=>{p.again=false;p.back=0});
+ $('#setup').classList.add('hide');startPlay();
+};
+function startPlay(){
+ renderDiceButtons();drawBoard();
+ scale=Math.max(fitScale(),Math.min(1.05,Math.max(board.clientWidth/W,.75)));sizeBoard();
+ render();cam(players[cur],false);beginTurn();
+}
+function rules(){
+ return modal('ルール',`<ul class="rules">
+<li>あなたはAI。「AI誕生」から「サービス終了(サ終)」まで盤面を進みます。</li>
+<li>自分の番では、6種類のダイスから好きなものを選んでふります。大きいダイスは早く進めますが、止まれるマスは減ります。</li>
+<li>止まったマスで「ユーザー(万人)」「信頼(0〜100)」「知能」が変わります。マスをタップすると内容を読めます。</li>
+<li>分かれ道では進む道を選びます。紫のマスは必ず止まる審査で、六面ダイスの判定があります。</li>
+<li>緑の「アップデート」は通過するだけでも知能とユーザーが少し増えます。</li>
+<li>全員がサ終したら終了。点数=ユーザー+信頼+知能×10+引き際ボーナス(サ終が早い順に+40・+25・+15・+5)。急いで引退するか、長く稼働して稼ぐかが悩みどころです。</li>
+<li>1回ふるごとに3か月が過ぎます。マスの略号は ユ=ユーザー、信=信頼、知=知能です。</li></ul>
+<div class="legend">${[['good','良いこと'],['bad','困ったこと'],['card','イベントカード'],['stop','必ず止まる審査'],['upd','アップデート'],['branch','分かれ道'],['luck','もう一度ふれる']].map(([k,l])=>`<span style="--c:var(--${k})">${l}</span>`).join('')}</div>`,[{l:'とじる',v:1,p:1}]);
+}
+
+/* ========== 操作 ========== */
+$('#dice').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled||busy)return;sel=b.dataset.k;renderDiceButtons();renderStage(sel,null)};
+$('#roll').onclick=()=>{const p=players[cur];if(p&&!p.cpu&&!busy)doRoll()};
+$('#zIn').onclick=()=>setScale(scale*1.25);
+$('#zOut').onclick=()=>setScale(scale/1.25);
+$('#zFit').onclick=()=>setScale(fitScale());
+$('#bRule').onclick=()=>{if($('#modal').classList.contains('hide'))rules()};
+$('#setRule').onclick=()=>{$('#setup').classList.add('hide');rules().then(showSetup)};
+$('#bNew').onclick=async()=>{
+ if(!$('#modal').classList.contains('hide')||busy)return;
+ const v=await modal('はじめからにしますか?','<p>いまのゲームは消えます。</p>',[{l:'はじめから',v:1,p:1},{l:'やめておく',v:0}]);
+ if(v){clearSave();showSetup()}
+};
+function squareInfo(id){
+ const n=N[id];if(!n||!$('#modal').classList.contains('hide'))return;
+ let b=`<p>${esc(n.d)}</p>`;
+ if(/^test/.test(n.eff))b+=`<p class="need">六面ダイスで${n.eff.slice(4)}以上なら成功</p><p>成功: ${esc(n.win.split(' ').map(t=>tokText(t)).join('、'))}<br>失敗: ${esc(n.lose.split(' ').map(t=>tokText(t)).join('、'))}</p>`;
+ else if(n.eff&&n.kind!='card')b+=pills(n.eff.split(' ').map(t=>tokText(t)));
+ modal(`${n.name}`,`<p style="color:var(--sub);font-size:13px">${esc(n.era)}${n.lane?'・'+esc(n.lane):''}</p>${b}`,[{l:'とじる',v:1,p:1}]);
+}
+board.onclick=e=>{const g=e.target.closest('[data-id]');if(g)squareInfo(+g.dataset.id)};
+board.onkeydown=e=>{if(e.key=='Enter'){const g=e.target.closest('[data-id]');if(g)squareInfo(+g.dataset.id)}};
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(players[cur])cam(players[cur],false)},200)});
+
+build(MAPS.a3);
+renderDiceButtons();renderStage(sel,null);drawBoard();setControls(false);
+scale=Math.max(fitScale(),Math.min(1.05,Math.max(board.clientWidth/W,.75)));sizeBoard();
+showSetup();
+}
+</script>
+</body>
+</html>
